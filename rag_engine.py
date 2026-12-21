@@ -396,19 +396,57 @@ class RAGEngine:
     # ---------- Backend-Only LLM Provider Adapter ----------
     @staticmethod
     def get_configured_provider() -> Dict[str, Any]:
+        # Gemini is the primary cloud LLM provider
+        if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
+            return {"provider": "gemini", "model": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"), "configured": True}
         if os.environ.get("OPENAI_API_KEY"):
             return {"provider": "openai", "model": os.environ.get("OPENAI_MODEL", "gpt-4o-mini"), "configured": True}
-        if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-            return {"provider": "gemini", "model": os.environ.get("GEMINI_MODEL", "gemini-2.0-flash"), "configured": True}
         if os.environ.get("ANTHROPIC_API_KEY"):
             return {"provider": "anthropic", "model": os.environ.get("ANTHROPIC_MODEL", "claude-3-5-haiku-latest"), "configured": True}
         return {"provider": "local_hybrid", "model": "BM25 + TF-IDF RRF Extractive Engine", "configured": False}
 
-    def _call_backend_llm(self, system_prompt: str, user_prompt: str) -> Optional[Tuple[str, str]]:
-        """Calls whichever LLM API key is configured strictly in backend env vars."""
-        openai_key = os.environ.get("OPENAI_API_KEY")
+    def _call_backend_llm(self, system_prompt: str, user_prompt: str) -> Tuple[Optional[Tuple[str, str]], Optional[str]]:
+        """Calls backend-configured LLM (Gemini primary, then OpenAI/Anthropic). Returns (result, error_reason)."""
         gemini_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        openai_key = os.environ.get("OPENAI_API_KEY")
         anthropic_key = os.environ.get("ANTHROPIC_API_KEY")
+
+        if gemini_key:
+            model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            body = json.dumps({
+                "system_instruction": {"parts": [{"text": system_prompt}]},
+                "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+                "generationConfig": {"temperature": 0.1, "maxOutputTokens": 900},
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": gemini_key,
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    candidates = data.get("candidates") or []
+                    if not candidates:
+                        return None, "gemini_empty_candidates"
+                    parts = (candidates[0].get("content") or {}).get("parts") or []
+                    text = "".join(p.get("text", "") for p in parts).strip()
+                    if not text:
+                        return None, "gemini_empty_text"
+                    return (text, f"gemini:{model}"), None
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    return None, "gemini_rate_limited_429"
+                return None, f"gemini_http_{e.code}"
+            except (urllib.error.URLError, TimeoutError):
+                return None, "gemini_timeout_or_network_error"
+            except Exception:
+                return None, "gemini_request_failed"
 
         if openai_key:
             model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
@@ -427,28 +465,13 @@ class RAGEngine:
                 method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                with urllib.request.urlopen(req, timeout=20) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
-                    return data["choices"][0]["message"]["content"].strip(), f"openai:{model}"
+                    return (data["choices"][0]["message"]["content"].strip(), f"openai:{model}"), None
+            except urllib.error.HTTPError as e:
+                return None, f"openai_http_{e.code}"
             except Exception:
-                return None
-
-        if gemini_key:
-            model = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
-            body = json.dumps({
-                "system_instruction": {"parts": [{"text": system_prompt}]},
-                "contents": [{"parts": [{"text": user_prompt}]}],
-                "generationConfig": {"temperature": 0.1},
-            }).encode("utf-8")
-            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
-            try:
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-                    return text, f"gemini:{model}"
-            except Exception:
-                return None
+                return None, "openai_request_failed"
 
         if anthropic_key:
             model = os.environ.get("ANTHROPIC_MODEL", "claude-3-5-haiku-latest")
@@ -470,14 +493,16 @@ class RAGEngine:
                 method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                with urllib.request.urlopen(req, timeout=20) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                     text = data["content"][0]["text"].strip()
-                    return text, f"anthropic:{model}"
+                    return (text, f"anthropic:{model}"), None
+            except urllib.error.HTTPError as e:
+                return None, f"anthropic_http_{e.code}"
             except Exception:
-                return None
+                return None, "anthropic_request_failed"
 
-        return None
+        return None, "no_llm_key_configured"
 
     # ---------- Main Query Entrypoint ----------
     def query(
@@ -567,13 +592,20 @@ class RAGEngine:
 
         structured_data = None
         mode = "hybrid_extractive_local"
-        llm_result = self._call_backend_llm(system_prompt, user_prompt) if provider != "local" else None
+        llm_fallback_reason = None
+        llm_result = None
+        if provider != "local":
+            llm_result, llm_fallback_reason = self._call_backend_llm(system_prompt, user_prompt)
+        else:
+            llm_fallback_reason = "local_mode_requested"
 
         if llm_result:
             answer, mode = llm_result
+            answer_source = mode.split(":", 1)[0]
             if task_type == "extract":
                 _, structured_data = self._extract_structured(retrieved)
         else:
+            answer_source = "local_fallback"
             if task_type == "summarize":
                 answer = self._summarize_chunks(retrieved)
                 mode = "local_summarizer"
@@ -617,6 +649,8 @@ class RAGEngine:
                 "rerank_score": retrieved[0].get("rerank_score", 0.0) if retrieved else 0.0,
                 "tokens_estimated": token_est,
                 "mode": mode,
+                "answer_source": answer_source,
+                "llm_fallback_reason": llm_fallback_reason,
                 "retrieval_method": "hybrid_bm25_tfidf_rrf" if SKLEARN_AVAILABLE else "bm25",
                 "task_type": task_type,
             },

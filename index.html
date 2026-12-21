@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="documind-api-base" content="">
   <title>DocuMind — AI Document Intelligence Platform</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -957,9 +958,14 @@
   <div class="toast-wrap" id="toastWrap"></div>
 
   <script>
-    const API_BASE = window.location.protocol.startsWith('http') && window.location.port === '5002'
-      ? ''
-      : (window.location.protocol.startsWith('http') ? '' : 'http://localhost:5002');
+    const _configuredApiBase = (
+      window.DOCUMIND_API_BASE ||
+      document.querySelector('meta[name="documind-api-base"]')?.content ||
+      ''
+    ).trim().replace(/\/+$/, '');
+    const API_BASE = _configuredApiBase || (
+      window.location.protocol.startsWith('http') ? '' : 'http://localhost:5002'
+    );
 
     let state = {
       token: localStorage.getItem('documind_token') || '',

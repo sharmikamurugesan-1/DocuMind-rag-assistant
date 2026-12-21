@@ -32,7 +32,17 @@ DEMO_PASSWORD = os.environ.get("DOCUMIND_DEMO_PASSWORD", "DocuMindDemo2026!")
 def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None) -> Flask:
     app = Flask(__name__, static_folder=BASE_DIR)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
-    CORS(app, supports_credentials=True)
+    raw_origins = os.environ.get(
+        "DOCUMIND_CORS_ORIGINS",
+        "https://sharmikamurugesan-1.github.io,http://localhost:5002,http://127.0.0.1:5002",
+    )
+    allowed_origins = [o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()]
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": allowed_origins}},
+        allow_headers=["Content-Type", "Authorization", "X-Auth-Token", "X-Workspace-Id"],
+        methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    )
 
     active_storage = storage_dir or STORAGE_DIR
     os.makedirs(active_storage, exist_ok=True)

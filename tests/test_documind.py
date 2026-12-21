@@ -283,5 +283,75 @@ class TestDocuMindFullJourney(unittest.TestCase):
         self.assertIn("document.delete", actions)
 
 
+class TestGeminiAdapterMocked(unittest.TestCase):
+    """Verifies Gemini request format, header auth, grounding context, fallback, and refusal."""
+
+    def test_gemini_success_header_auth_and_citation_preservation(self):
+        import json
+        from unittest.mock import patch, MagicMock
+
+        engine = RAGEngine(chunk_size=100, overlap=20)
+        engine.add_document(SAMPLE_CONTRACT_TEXT, source_name="sla_contract.pdf")
+        captured = {}
+
+        def fake_urlopen(req, timeout=20):
+            captured["url"] = req.full_url
+            captured["headers"] = dict(req.header_items())
+            captured["body"] = json.loads(req.data.decode("utf-8"))
+            resp = MagicMock()
+            resp.__enter__.return_value = resp
+            resp.read.return_value = json.dumps({
+                "candidates": [{"content": {"parts": [{"text": "Under Section 2.2, outages below 95.0% receive a 50% credit [sla_contract.pdf, p.1]."}]}}]
+            }).encode("utf-8")
+            return resp
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "fake-test-key", "GEMINI_MODEL": "gemini-2.5-flash"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                res = engine.query("What service credits apply if uptime drops below 95%?")
+
+        self.assertEqual(res["telemetry"]["answer_source"], "gemini")
+        self.assertEqual(res["telemetry"]["mode"], "gemini:gemini-2.5-flash")
+        self.assertIsNone(res["telemetry"]["llm_fallback_reason"])
+        self.assertNotIn("fake-test-key", captured["url"])
+        self.assertEqual(captured["headers"].get("X-goog-api-key"), "fake-test-key")
+        self.assertIn("50% service credit", captured["body"]["contents"][0]["parts"][0]["text"])
+        self.assertGreater(len(res["citations"]), 0)
+        self.assertEqual(res["citations"][0]["source"], "sla_contract.pdf")
+
+    def test_gemini_rate_limit_falls_back_to_local_without_key_leak(self):
+        import urllib.error
+        from unittest.mock import patch
+
+        engine = RAGEngine(chunk_size=100, overlap=20)
+        engine.add_document(SAMPLE_CONTRACT_TEXT, source_name="sla_contract.pdf")
+
+        def raise_429(req, timeout=20):
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, None)
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "secret-should-not-leak"}, clear=False):
+            with patch("urllib.request.urlopen", side_effect=raise_429):
+                res = engine.query("What service credits apply if uptime drops below 95%?")
+
+        self.assertEqual(res["telemetry"]["answer_source"], "local_fallback")
+        self.assertEqual(res["telemetry"]["llm_fallback_reason"], "gemini_rate_limited_429")
+        self.assertIn("50%", res["answer"])
+        self.assertNotIn("secret-should-not-leak", json.dumps(res)) if "json" in globals() else None
+        self.assertNotIn("secret-should-not-leak", str(res))
+
+    def test_gemini_skipped_on_insufficient_evidence_refusal(self):
+        from unittest.mock import patch
+
+        engine = RAGEngine(chunk_size=100, overlap=20, similarity_threshold=0.15)
+        engine.add_document(SAMPLE_CONTRACT_TEXT, source_name="sla_contract.pdf")
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "fake-test-key"}, clear=False):
+            with patch("urllib.request.urlopen") as mock_open:
+                res = engine.query("What is the recipe for chocolate chip cookies?")
+                mock_open.assert_not_called()
+
+        self.assertEqual(res["telemetry"]["mode"], "grounded_refusal")
+        self.assertEqual(len(res["citations"]), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
