@@ -1,20 +1,19 @@
-# Render Blueprint for DocuMind v3 Backend (SQLite + persistent document storage)
-# Cost note: Persistent disks require a paid Render compute plan.
-# Minimum estimated cost: ~$7.25/month (Starter 0.5c-512mb $7/mo + 1 GB SSD disk $0.25/mo).
+# Render Blueprint for DocuMind v3 Backend — STRICT FREE PLAN ($0/month)
+# IMPORTANT LIMITATIONS (Render Free Web Service):
+# - No paid compute and NO persistent disk attached (zero accidental charges).
+# - Filesystem (/tmp/documind) is EPHEMERAL: SQLite DB and uploaded files reset on restart/redeploy.
+# - Free services sleep after inactivity and cold-start on the next request.
+# - For durable free persistence, migrate DB/storage to Supabase Free (500 MB Postgres + 1 GB Storage).
 services:
   - type: web
     name: documind-api
     runtime: python
-    plan: starter
+    plan: free
     region: oregon
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn -w 1 -b 0.0.0.0:$PORT app:app
     healthCheckPath: /api/health
     autoDeploy: true
-    disk:
-      name: documind-data
-      mountPath: /app/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.10"
@@ -23,17 +22,15 @@ services:
       - key: DOCUMIND_SECRET_KEY
         generateValue: true
       - key: DOCUMIND_DB_PATH
-        value: /app/data/documind.db
+        value: /tmp/documind/documind.db
       - key: DOCUMIND_STORAGE_DIR
-        value: /app/data/storage
+        value: /tmp/documind/storage
       - key: DOCUMIND_MAX_UPLOAD_MB
         value: "25"
       - key: DOCUMIND_CORS_ORIGINS
         value: https://sharmikamurugesan-1.github.io
-      # Optional backend-only LLM provider keys (set in Render Dashboard, never commit):
-      # - key: OPENAI_API_KEY
-      #   sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      # Add GEMINI_API_KEY manually in Render Dashboard → Environment (free tier via Google AI Studio):
       # - key: GEMINI_API_KEY
-      #   sync: false
-      # - key: ANTHROPIC_API_KEY
       #   sync: false
