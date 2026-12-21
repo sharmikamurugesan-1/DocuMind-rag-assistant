@@ -1,90 +1,72 @@
-# 🧠 DocuMind — AI Document Q&A & Semantic RAG Assistant
+# 🧠 DocuMind v3 — AI Document Intelligence SaaS Platform
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests: Passing](https://img.shields.io/badge/Tests-Passing-emerald.svg)](tests/)
-[![Readiness: 99%](https://img.shields.io/badge/Production%20Readiness-99%2F100-emerald.svg)]()
 
-> **Live Interactive Demo:** [https://sharmikamurugesan-1.github.io/DocuMind-rag-assistant/](https://sharmikamurugesan-1.github.io/DocuMind-rag-assistant/)  
-> **Client Impact:** Semantic search and question-answering over contracts, technical specs, and policies with verified page-level source citations and zero hallucination.
+> **Enterprise AI Document Intelligence** upgraded from the original DocuMind RAG Assistant repository. Reuses the existing Flask API, sentence-aware chunker, BM25 ranking, and dark purple visual identity while adding persistent SQLite storage, hybrid vector retrieval, auth/RBAC, multi-format document management, analytics, and audit logs.
 
 ---
 
-## 📌 Executive Summary
-**DocuMind** is an enterprise Retrieval-Augmented Generation (RAG) assistant designed for legal, compliance, and enterprise engineering teams. It allows non-technical stakeholders to ask plain-English questions against 100+ page contracts, technical manuals, and corporate policies, returning concise synthesized answers accompanied by clickable, verified page-and-clause source citations.
+## Key Capabilities
+
+- **Document Management:** Multi-file upload (`PDF`, `DOCX`, `TXT`, `MD`, `CSV`), SHA-256 duplicate detection, collections, metadata extraction, document preview, re-indexing, deletion, and access visibility (`workspace` / `private` / `admins`).
+- **Hybrid RAG Engine:** Sentence-preserving page-aware chunking + **BM25 + TF-IDF Cosine Vector Similarity + Reciprocal Rank Fusion (RRF)** + reranking + strict insufficient-evidence guardrails.
+- **AI Assistant:** Persistent conversation history, follow-up query expansion, multi-document filtering, clickable page-level source citation inspector, plus **Q&A**, **Summarize**, **Compare Docs**, and **Extract Fields** modes.
+- **Backend-Only LLM Adapter:** Supports `OPENAI_API_KEY`, `GEMINI_API_KEY`, and `ANTHROPIC_API_KEY` via backend environment variables only. Automatically falls back to deterministic local extractive synthesis when no key is set.
+- **Enterprise SaaS:** JWT-style HMAC-SHA256 authentication, workspaces, team member RBAC (`owner`, `admin`, `member`, `viewer`), real SQLite analytics dashboard, and audit logs.
 
 ---
 
-## 🏗️ Architecture & Semantic Pipeline
+## Quickstart
 
-```mermaid
-flowchart TD
-    A[Contract / PDF Document Ingestion] --> B[Sentence-Boundary Sliding Window Chunker]
-    B --> C[BM25 & Vector Similarity Indexer]
-    C --> D[User Query Input]
-    D --> E[Semantic Vector Search: Top-K Chunks]
-    E --> F{Relevance Threshold Check}
-    F -- Below Threshold --> G[Refusal Guardrail: Out-of-Domain Refusal]
-    F -- Above Threshold --> H{LLM Provider Configured?}
-    H -- Yes --> I[OpenAI / Claude / Gemini API Adapter]
-    H -- No --> J[Deterministic Local Extractive Synthesis Engine]
-    I & J --> K[Synthesized Answer with Verified Citations + Telemetry]
-```
-
----
-
-## 🌟 Key Client-Grade Capabilities
-
-1. **Dual-Mode Generation Architecture:**
-   - **Cloud LLM Providers:** Compatible with OpenAI (GPT-4o), Anthropic (Claude 3.5), and Google Gemini via temperature-governed grounding prompts.
-   - **Zero-Dependency Local Engine:** Runs completely offline or uncredentialed using a deterministic extractive synthesis engine that extracts and stitches relevant clauses without hallucinating.
-
-2. **Strict Hallucination Guardrail:**
-   - Evaluates BM25 query similarity against indexed chunks.
-   - If user asks an unanswerable or out-of-domain question, the engine explicitly refuses rather than fabricating false contract terms.
-
-3. **Clickable Source Citations & Inspection Drawer:**
-   - Every answer includes clickable citation badges referencing exact document title, page number, and clause.
-   - Clicking a citation opens a modal displaying the exact source snippet.
-
-4. **Multi-Document Repository Management:**
-   - Ingests multiple contracts simultaneously with distinct namespaces.
-   - Real-time telemetry tracking: retrieval latency (ms), token estimate, and confidence match score.
-
----
-
-## 🚀 Quickstart
-
-### 1. Installation
 ```bash
-git clone https://github.com/sharmikamurugesan-1/DocuMind-rag-assistant.git
-cd DocuMind-rag-assistant
 pip install -r requirements.txt
-```
-
-### 2. Run the Automated Tests
-```bash
-python -m pytest tests/test_documind.py -v
-```
-
-### 3. Launch the REST API
-```bash
 python app.py
 ```
-*API runs at `http://localhost:5002`.* Open `index.html` in your browser to interact with the full RAG cockpit.
+
+Open **`http://localhost:5002`** in your browser. Click **"Enter Pre-Seeded Demo Workspace"** or register a new account.
 
 ---
 
-## 📡 REST API Reference
+## Run Tests
+
+```bash
+python -m unittest tests/test_documind.py -v
+```
+
+---
+
+## Environment Variables
+
+Copy `.env.example` to `.env` to configure optional LLM providers or persistence paths:
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `PORT` | HTTP server port | `5002` |
+| `DOCUMIND_SECRET_KEY` | Token signing secret | Auto-generated per boot |
+| `DOCUMIND_DB_PATH` | SQLite database file path | `data/documind.db` |
+| `DOCUMIND_STORAGE_DIR` | Persistent uploaded document directory | `data/storage` |
+| `DOCUMIND_MAX_UPLOAD_MB` | Max upload size per request | `25` |
+| `OPENAI_API_KEY` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | Optional backend LLM provider keys | Unset (local hybrid mode) |
+
+---
+
+## REST API Overview
 
 | Endpoint | Method | Description |
-| -------- | ------ | ----------- |
-| `/api/health` | `GET` | Health check and engine capabilities |
-| `/api/documents` | `GET` | List all active indexed documents and chunk statistics |
-| `/api/upload` | `POST` | Ingest and index custom PDF or text document |
-| `/api/query` | `POST` | Execute semantic RAG query with citations and latency telemetry |
-
----
-
-## 🔒 Security
-See [`SECURITY.md`](SECURITY.md) for prompt injection boundaries and document isolation details.
+| --- | --- | --- |
+| `/api/health` | `GET` | Service status, vector engine, LLM provider config |
+| `/api/auth/register` `/api/auth/login` `/api/auth/demo` | `POST` | User auth & demo workspace access |
+| `/api/auth/me` | `GET` | Current user & workspaces |
+| `/api/workspaces` | `GET` / `POST` | List/create workspaces |
+| `/api/workspaces/<ws_id>/members` | `GET` / `POST` | List/add team members (RBAC) |
+| `/api/collections` | `GET` / `POST` | Manage document collections |
+| `/api/documents` | `GET` | List indexed documents (RBAC-filtered) |
+| `/api/upload` | `POST` | Multi-file ingestion with duplicate detection |
+| `/api/documents/<id>/content` | `GET` | Document preview & indexed chunks |
+| `/api/documents/<id>/reindex` | `POST` | Re-chunk & re-index document |
+| `/api/documents/<id>` | `PATCH` / `DELETE` | Update permissions/collection or delete |
+| `/api/query` | `POST` | Hybrid RAG (`qa`, `summarize`, `compare`, `extract`) |
+| `/api/conversations` | `GET` / `POST` | Persistent chat threads |
+| `/api/analytics` | `GET` | Live workspace & retrieval analytics |
+| `/api/audit-logs` | `GET` | Security & activity audit trail |

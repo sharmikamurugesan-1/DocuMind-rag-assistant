@@ -3,1108 +3,1736 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DocuMind — Enterprise RAG & Semantic Document Assistant</title>
+  <title>DocuMind — AI Document Intelligence Platform</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #05030a;
-      --bg-surface: #0e091a;
-      --bg-panel: rgba(18, 11, 33, 0.85);
-      --card-border: rgba(168, 85, 247, 0.18);
-      --card-border-hover: rgba(192, 132, 252, 0.45);
+      --bg-surface: #0c0816;
+      --bg-panel: rgba(16, 10, 29, 0.88);
+      --bg-elevated: rgba(26, 17, 46, 0.92);
+      --border: rgba(168, 85, 247, 0.16);
+      --border-strong: rgba(192, 132, 252, 0.42);
       --purple: #a855f7;
-      --violet: #8b5cf6;
-      --purple-glow: rgba(168, 85, 247, 0.3);
-      --purple-dark: #581c87;
-      --pink: #ec4899;
+      --violet: #7c3aed;
+      --purple-soft: rgba(168, 85, 247, 0.12);
+      --purple-glow: rgba(168, 85, 247, 0.28);
       --emerald: #10b981;
       --amber: #f59e0b;
       --red: #ef4444;
+      --blue: #38bdf8;
       --text: #f8fafc;
       --text-muted: #94a3b8;
       --text-dim: #64748b;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: 'JetBrains Mono', monospace;
-      --font-sans: 'Plus Jakarta Sans', sans-serif;
+      --radius: 14px;
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
       background: var(--bg);
-      background-image: 
-        radial-gradient(circle at 15% 15%, rgba(168, 85, 247, 0.1) 0%, transparent 45%),
-        radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.14) 0%, transparent 50%);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(168, 85, 247, 0.11) 0%, transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(124, 58, 237, 0.12) 0%, transparent 46%);
       color: var(--text);
       font-family: var(--font-sans);
-      line-height: 1.6;
-      padding: 24px 20px 60px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* App Shell */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 260px 1fr;
       min-height: 100vh;
     }
-    .container { max-width: 1300px; margin: 0 auto; }
 
-    /* Top Navigation */
-    .top-bar {
+    /* Sidebar */
+    .sidebar {
+      background: rgba(9, 6, 18, 0.94);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 24px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--card-border);
-      flex-wrap: wrap;
-      gap: 12px;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 20;
     }
-    .back-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13.5px;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-decoration: none;
-      transition: color 0.2s;
-    }
-    .back-link:hover { color: var(--purple); }
-    .top-badges {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .live-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 12px;
-      border-radius: 9999px;
-      background: rgba(168, 85, 247, 0.12);
-      border: 1px solid rgba(168, 85, 247, 0.35);
-      color: var(--purple);
-      cursor: help;
-    }
-    .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--purple);
-      box-shadow: 0 0 8px var(--purple);
-      animation: pulseDot 2s infinite ease-in-out;
-    }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
-    }
-    .repo-link {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--purple);
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: rgba(168, 85, 247, 0.08);
-      border: 1px solid var(--card-border);
-      transition: all 0.2s;
-    }
-    .repo-link:hover {
-      background: rgba(168, 85, 247, 0.2);
-      border-color: var(--purple);
-    }
-
-    /* Header */
-    .hero-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 14px;
-      background: rgba(168, 85, 247, 0.1);
-      border: 1px solid rgba(168, 85, 247, 0.3);
-      border-radius: 9999px;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--purple);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 12px;
-    }
-    h1 {
-      font-size: clamp(28px, 4vw, 40px);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      margin-bottom: 8px;
-      color: #fff;
-    }
-    h1 span {
-      background: linear-gradient(135deg, #c084fc 0%, #a855f7 50%, #e879f9 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    p.lead {
-      font-size: 15.5px;
-      color: var(--text-muted);
-      margin-bottom: 24px;
-      max-width: 860px;
-    }
-
-    /* Pre-Seeded Document Scenarios */
-    .sample-section {
-      background: var(--bg-panel);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      padding: 16px 20px;
-      margin-bottom: 24px;
-      backdrop-filter: blur(16px);
-    }
-    .sample-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .sample-title {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .sample-title .hint {
-      font-size: 12px;
-      color: var(--text-dim);
-      font-weight: 500;
-    }
-    .sample-pills {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .sample-pill {
-      padding: 7px 14px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: var(--text-muted);
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s ease;
-    }
-    .sample-pill:hover {
-      background: rgba(168, 85, 247, 0.12);
-      border-color: rgba(192, 132, 252, 0.35);
-      color: var(--text);
-    }
-    .sample-pill.active {
-      background: rgba(168, 85, 247, 0.2);
-      border-color: var(--purple);
-      color: var(--purple);
-      box-shadow: 0 0 14px var(--purple-glow);
-    }
-    .sample-badge {
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-weight: 700;
-    }
-    .badge-ok { background: rgba(16, 185, 129, 0.15); color: var(--emerald); }
-    .badge-warn { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
-    .badge-err { background: rgba(239, 68, 68, 0.2); color: var(--red); }
-    .badge-info { background: rgba(168, 85, 247, 0.2); color: var(--purple); }
-
-    /* Suggested Question Chips for Selected Scenario */
-    .suggested-box {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    .brand {
       display: flex;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
+      padding: 4px 6px;
     }
-    .suggested-lbl {
-      font-size: 11.5px;
-      text-transform: uppercase;
-      font-weight: 700;
-      color: var(--purple);
-      letter-spacing: 0.5px;
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--purple), var(--violet));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      box-shadow: 0 0 18px var(--purple-glow);
     }
-    .q-chip {
-      padding: 5px 12px;
-      border-radius: 9999px;
-      background: rgba(168, 85, 247, 0.1);
-      border: 1px solid rgba(168, 85, 247, 0.25);
-      color: #e2e8f0;
-      font-size: 12px;
-      cursor: pointer;
-      transition: all 0.2s;
+    .brand-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 11px; color: var(--text-dim); font-weight: 600; }
+
+    .ws-switcher {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
     }
-    .q-chip:hover {
-      background: rgba(168, 85, 247, 0.25);
+    .ws-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); font-weight: 700; margin-bottom: 4px; }
+    select, input, textarea {
+      background: #07040e;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    select:focus, input:focus, textarea:focus {
       border-color: var(--purple);
+      box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.16);
+    }
+    .ws-switcher select { width: 100%; padding: 6px 8px; font-size: 12.5px; font-weight: 600; }
+
+    .nav-group { display: flex; flex-direction: column; gap: 4px; }
+    .nav-item {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: left;
+    }
+    .nav-item:hover { background: rgba(168, 85, 247, 0.08); color: #fff; }
+    .nav-item.active {
+      background: var(--purple-soft);
+      border-color: rgba(168, 85, 247, 0.35);
       color: #fff;
-      transform: translateY(-1px);
+      box-shadow: inset 0 0 18px rgba(168, 85, 247, 0.08);
+    }
+    .nav-badge {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.18);
+      color: #e9d5ff;
     }
 
-    /* Two-Pane RAG Interface: Chat Thread (Left) + Citation Inspector (Right) */
-    .rag-grid {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 24px;
-      margin-bottom: 28px;
+    .conv-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 120px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
     }
-    @media (max-width: 1024px) { .rag-grid { grid-template-columns: 1fr; } }
+    .conv-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 0 4px;
+    }
+    .conv-header span { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
+    .conv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-y: auto;
+      max-height: 280px;
+    }
+    .conv-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .conv-item:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+    .conv-item.active { background: rgba(168, 85, 247, 0.14); border-color: var(--border-strong); color: #fff; }
+    .conv-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .conv-del { opacity: 0; background: none; border: none; color: var(--red); cursor: pointer; font-size: 13px; padding: 0 4px; }
+    .conv-item:hover .conv-del { opacity: 0.9; }
+
+    .user-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .user-info { overflow: hidden; }
+    .user-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-email { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Main Content */
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 18px 24px 28px;
+      gap: 18px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .mobile-menu-btn {
+      display: none;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .page-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-subtitle { font-size: 12.5px; color: var(--text-muted); }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--emerald);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--border-strong); background: rgba(168, 85, 247, 0.14); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--purple), var(--violet));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 0 18px var(--purple-glow);
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 0 24px rgba(168, 85, 247, 0.45); background: linear-gradient(135deg, #b975ff, #8b46ff); }
+    .btn-danger { border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; background: rgba(239, 68, 68, 0.08); }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.2); border-color: var(--red); }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
+
+    /* Views */
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
     .panel {
       background: var(--bg-panel);
-      border: 1px solid var(--card-border);
-      border-radius: 18px;
-      padding: 22px;
-      backdrop-filter: blur(20px);
-      display: flex;
-      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      backdrop-filter: blur(18px);
     }
     .panel-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-wrap: wrap;
     }
-    .panel-h {
-      font-size: 15px;
-      font-weight: 700;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .panel-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
 
-    /* Chat Thread */
-    .chat-container {
-      height: 540px;
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+    }
+    .badge-ok { background: rgba(16,185,129,0.14); color: var(--emerald); border: 1px solid rgba(16,185,129,0.3); }
+    .badge-warn { background: rgba(245,158,11,0.14); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
+    .badge-err { background: rgba(239,68,68,0.14); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+    .badge-info { background: rgba(168,85,247,0.16); color: #e9d5ff; border: 1px solid rgba(168,85,247,0.32); }
+
+    /* Assistant Split Layout */
+    .rag-layout {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+    .chat-box {
       display: flex;
       flex-direction: column;
+      height: calc(100vh - 170px);
+      min-height: 520px;
     }
-    .chat-history {
+    .task-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    .task-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .task-chip.active { background: var(--purple-soft); border-color: var(--purple); color: #fff; }
+    .doc-filter-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .doc-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    .doc-chip.selected { background: rgba(168,85,247,0.18); border-color: var(--purple); color: #fff; }
+
+    .chat-messages {
       flex: 1;
       overflow-y: auto;
-      padding-right: 8px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      margin-bottom: 16px;
+      gap: 12px;
+      padding-right: 6px;
+      margin-bottom: 12px;
     }
-    .msg-card {
-      border-radius: 14px;
-      padding: 14px 16px;
+    .msg {
+      padding: 13px 15px;
+      border-radius: 12px;
       font-size: 13.5px;
-      line-height: 1.6;
+      line-height: 1.62;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
-    .user-msg {
-      background: rgba(168, 85, 247, 0.15);
-      border: 1px solid rgba(168, 85, 247, 0.3);
+    .msg-user {
       align-self: flex-end;
-      max-width: 85%;
+      max-width: 82%;
+      background: rgba(168, 85, 247, 0.16);
+      border: 1px solid rgba(168, 85, 247, 0.35);
       color: #fff;
     }
-    .ai-msg {
-      background: #090514;
-      border: 1px solid var(--card-border);
+    .msg-assistant {
       align-self: flex-start;
       width: 100%;
+      background: #080511;
+      border: 1px solid var(--border);
     }
-    .ai-meta {
+    .msg-meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 6px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--purple);
-    }
-
-    /* Signature Interaction: Retrieval Step Indicator */
-    .retrieval-step-box {
-      margin-bottom: 10px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: rgba(168, 85, 247, 0.08);
-      border: 1px solid rgba(168, 85, 247, 0.2);
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: #c084fc;
-      display: flex;
-      align-items: center;
+      margin-bottom: 6px;
       gap: 8px;
+      flex-wrap: wrap;
     }
-    .retrieval-step-spin {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border: 2px solid var(--purple);
-      border-top-color: transparent;
-      border-radius: 50%;
-      animation: spin 0.6s linear infinite;
-    }
-    @keyframes spin { 100% { transform: rotate(360deg); } }
-
-    .citation-pills-row {
+    .citation-row {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
       margin-top: 10px;
       padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      border-top: 1px solid rgba(255,255,255,0.06);
     }
     .cite-pill {
       font-size: 11px;
       font-family: var(--font-mono);
       padding: 3px 8px;
       border-radius: 6px;
-      background: rgba(168, 85, 247, 0.15);
-      border: 1px solid rgba(168, 85, 247, 0.35);
+      background: rgba(168,85,247,0.14);
+      border: 1px solid rgba(168,85,247,0.34);
       color: #e9d5ff;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      transition: all 0.2s;
+      transition: all 0.15s;
     }
     .cite-pill:hover, .cite-pill.active {
       background: var(--purple);
       color: #05030a;
       font-weight: 700;
-      box-shadow: 0 0 10px var(--purple-glow);
     }
-
-    .telemetry-tag {
+    .telemetry-line {
+      margin-top: 7px;
       font-size: 10.5px;
       font-family: var(--font-mono);
       color: var(--text-dim);
-      display: inline-flex;
+      display: flex;
       gap: 12px;
-      margin-top: 6px;
+      flex-wrap: wrap;
     }
+    .retrieval-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #c084fc;
+      padding: 9px 12px;
+      background: rgba(168,85,247,0.08);
+      border: 1px solid rgba(168,85,247,0.22);
+      border-radius: 9px;
+    }
+    .spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--purple);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Chat Input Bar */
-    .input-bar {
+    .chat-input-bar {
       display: flex;
-      gap: 10px;
-      position: relative;
-    }
-    .chat-input {
-      flex: 1;
-      background: #040208;
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 12px 16px;
-      color: #fff;
-      font-size: 13.5px;
-      outline: none;
-      font-family: inherit;
-      transition: border-color 0.2s;
-    }
-    .chat-input:focus {
-      border-color: var(--purple);
-      box-shadow: 0 0 12px var(--purple-glow);
-    }
-    .btn-ask {
-      padding: 12px 20px;
-      background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%);
-      border: none;
-      border-radius: 10px;
-      color: #fff;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      box-shadow: 0 0 16px var(--purple-glow);
-      transition: all 0.2s;
-      white-space: nowrap;
-    }
-    .btn-ask:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 0 24px rgba(168, 85, 247, 0.5);
-    }
-
-    /* Right Pane: Citation Inspector & Document Corpus Viewer */
-    .inspector-meta {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 12px;
-      display: flex;
-      justify-content: space-between;
+      gap: 8px;
       align-items: center;
     }
-    .corpus-viewer {
-      background: #040208;
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 16px;
+    .chat-input-bar input {
+      flex: 1;
+      padding: 11px 14px;
+      font-size: 13.5px;
+    }
+
+    /* Right Inspector */
+    .inspector-box {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 170px);
+      min-height: 520px;
+      gap: 12px;
+    }
+    .inspector-body {
+      flex: 1;
+      background: #06030d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-y: auto;
       font-family: var(--font-mono);
       font-size: 12px;
+      line-height: 1.65;
       color: #cbd5e1;
-      height: 340px;
-      overflow-y: auto;
       white-space: pre-wrap;
-      line-height: 1.6;
     }
-    .highlight-snippet {
-      background: rgba(168, 85, 247, 0.28);
-      color: #fff;
-      padding: 2px 4px;
+    .highlight-mark {
+      background: rgba(168,85,247,0.28);
+      border: 1px solid rgba(192,132,252,0.55);
       border-radius: 4px;
-      border: 1px solid rgba(168, 85, 247, 0.5);
-    }
-
-    .citation-card {
-      background: rgba(168, 85, 247, 0.06);
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-top: 14px;
-      font-size: 12px;
-    }
-    .citation-card-title {
-      font-weight: 700;
-      color: var(--purple);
-      margin-bottom: 4px;
-      display: flex;
-      justify-content: space-between;
-    }
-
-    /* Actions */
-    .btn-act {
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-      border: 1px solid var(--card-border);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text);
-    }
-    .btn-act:hover {
-      background: rgba(168, 85, 247, 0.15);
-      border-color: var(--purple);
+      padding: 1px 3px;
       color: #fff;
+    }
+
+    /* Upload Dropzone */
+    .dropzone {
+      border: 2px dashed rgba(168, 85, 247, 0.35);
+      background: rgba(168, 85, 247, 0.04);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 16px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--purple);
+      background: rgba(168, 85, 247, 0.11);
+    }
+    .upload-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 12px;
+      justify-content: center;
+    }
+    .upload-controls select { padding: 6px 10px; font-size: 12px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      vertical-align: middle;
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+    tr:hover td { background: rgba(168,85,247,0.04); }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .kpi-label { font-size: 11.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 6px; }
+    .kpi-value { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; font-family: var(--font-mono); }
+    .kpi-sub { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; }
+    .bar-label { width: 120px; color: var(--text-muted); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { flex: 1; height: 9px; background: rgba(255,255,255,0.06); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--purple), var(--blue)); border-radius: 999px; }
+    .bar-val { width: 42px; text-align: right; font-family: var(--font-mono); font-size: 11.5px; }
+
+    /* Empty & Toast */
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-dim);
+      font-size: 13px;
+    }
+    .toast-wrap {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+    }
+    .toast {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: #fff;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      animation: fadeIn 0.18s ease;
+    }
+    .toast.error { border-color: var(--red); color: #fecaca; }
+    .toast.success { border-color: var(--emerald); color: #a7f3d0; }
+
+    /* Modal / Auth Overlay */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 2, 8, 0.84);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 150;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: #0d081a;
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 26px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .modal-card.wide { max-width: 820px; max-height: 85vh; display: flex; flex-direction: column; }
+    .form-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .form-field label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .form-field input { padding: 10px 12px; }
+    .tabs-inline { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tabs-inline button { flex: 1; }
+
+    /* Responsive */
+    @media (max-width: 1080px) {
+      .rag-layout { grid-template-columns: 1fr; }
+      .chat-box, .inspector-box { height: auto; min-height: 400px; max-height: 70vh; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 820px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        left: -280px;
+        width: 260px;
+        transition: left 0.22s ease;
+      }
+      .sidebar.open { left: 0; box-shadow: 12px 0 40px rgba(0,0,0,0.7); }
+      .mobile-menu-btn { display: inline-flex; }
+      .main { padding: 14px; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <!-- Navigation Top Bar -->
-    <div class="top-bar">
-      <a href="https://sharmikamurugesan-1.github.io/sharmika-portfolio/#case-documind" class="back-link">
-        ← Back to Sharmika's Portfolio
-      </a>
-      <div class="top-badges">
-        <span class="live-badge" title="Semantic BM25 chunking with hallucination guardrail. Connect local Flask on :5000 for server vector index.">
-          <span class="live-dot"></span> LIVE RAG ENGINE
-        </span>
-        <a href="https://github.com/sharmikamurugesan-1/DocuMind-rag-assistant" target="_blank" class="repo-link">
-          GitHub Repo ↗
-        </a>
-      </div>
-    </div>
-
-    <!-- Header Section -->
-    <div class="hero-badge">🧠 PRODUCTION AI — PROJECT 03</div>
-    <h1>DocuMind <span>Enterprise RAG & Document Intelligence</span></h1>
-    <p class="lead">
-      Grounded semantic retrieval across complex contracts and architecture specs. Features progressive streaming answers, verified source citation inspector, and strict hallucination refusal guardrails.
-    </p>
-
-    <!-- Pre-Seeded Document Scenarios -->
-    <div class="sample-section">
-      <div class="sample-header">
-        <div class="sample-title">
-          <span>🎯 Select Indexed Document Scenario:</span>
-          <span class="hint">Zero typing required — test legal SLAs, technical specs, and hallucination guardrails</span>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">D</div>
+        <div>
+          <div class="brand-title">DocuMind</div>
+          <div class="brand-sub">Document Intelligence v3</div>
         </div>
-        <button class="btn-act" onclick="exportChatTranscript()">📥 Export Transcript</button>
       </div>
 
-      <div class="sample-pills">
-        <button class="sample-pill active" onclick="loadScenario(0)">
-          <span>Enterprise Cloud SLA</span>
-          <span class="sample-badge badge-ok">99.95% Availability</span>
-        </button>
-        <button class="sample-pill" onclick="loadScenario(1)">
-          <span>Commercial Lease Agreement</span>
-          <span class="sample-badge badge-info">Tenancy & Repairs</span>
-        </button>
-        <button class="sample-pill" onclick="loadScenario(2)">
-          <span>Executive Employment Contract</span>
-          <span class="sample-badge badge-info">IP & Non-Compete</span>
-        </button>
-        <button class="sample-pill" onclick="loadScenario(3)">
-          <span>Distributed System Architecture</span>
-          <span class="sample-badge badge-ok">P99 SLA & Redis</span>
-        </button>
-        <button class="sample-pill" onclick="loadScenario(4)">
-          <span>Multi-Doc Comparison (v1 vs v2)</span>
-          <span class="sample-badge badge-warn">Diff Analysis</span>
-        </button>
-        <button class="sample-pill" onclick="loadScenario(5)">
-          <span>Out-of-Domain Guardrail Test</span>
-          <span class="sample-badge badge-err">Strict Refusal</span>
-        </button>
+      <div class="ws-switcher">
+        <div class="ws-label">Active Workspace</div>
+        <select id="workspaceSelect" onchange="switchWorkspace(this.value)"></select>
       </div>
 
-      <!-- Suggested Questions for Active Scenario -->
-      <div class="suggested-box">
-        <span class="suggested-lbl">Suggested Queries:</span>
-        <div id="suggestedQuestions" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
-      </div>
-    </div>
+      <nav class="nav-group">
+        <button class="nav-item active" data-view="assistant" onclick="showView('assistant')">
+          <span>💬 AI Assistant</span>
+        </button>
+        <button class="nav-item" data-view="documents" onclick="showView('documents')">
+          <span>📚 Documents</span>
+          <span class="nav-badge" id="navDocCount">0</span>
+        </button>
+        <button class="nav-item" data-view="dashboard" onclick="showView('dashboard')">
+          <span>📊 Analytics</span>
+        </button>
+        <button class="nav-item" data-view="workspace" onclick="showView('workspace')">
+          <span>🏢 Workspace & Audit</span>
+        </button>
+      </nav>
 
-    <!-- Two-Pane RAG Grid -->
-    <div class="rag-grid">
-      <!-- Left Pane: Chat Conversation Thread -->
-      <div class="panel">
-        <div class="panel-header">
-          <div class="panel-h">
-            <span>💬 Conversational Assistant Thread</span>
+      <div class="conv-section">
+        <div class="conv-header">
+          <span>Conversations</span>
+          <button class="btn btn-sm" onclick="startNewConversation()">+ New</button>
+        </div>
+        <div class="conv-list" id="conversationList"></div>
+      </div>
+
+      <div class="user-footer">
+        <div class="user-info">
+          <div class="user-name" id="currentUserName">Not signed in</div>
+          <div class="user-email" id="currentUserEmail">—</div>
+        </div>
+        <button class="btn btn-sm" onclick="logout()">Sign out</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+          <div>
+            <div class="page-title" id="pageTitle">AI Document Assistant</div>
+            <div class="page-subtitle" id="pageSubtitle">Hybrid BM25 + TF-IDF vector retrieval with page-level citations and strict grounding guardrails.</div>
           </div>
-          <span style="font-size: 11.5px; color: var(--emerald);" id="engineStatusBadge">● Grounded & Verified</span>
         </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="status-pill" id="engineStatusPill"><span class="dot"></span> Connecting…</span>
+          <button class="btn btn-sm" onclick="exportTranscript()">📥 Export Chat</button>
+        </div>
+      </header>
 
-        <div class="chat-container">
-          <div class="chat-history" id="chatHistory">
-            <!-- Welcome greeting -->
-            <div class="msg-card ai-msg">
-              <div class="ai-meta">
-                <span>DocuMind Intelligence</span>
-                <span style="color: var(--emerald);">● Ready</span>
-              </div>
-              <div>
-                Welcome! I have loaded and indexed the <strong>Enterprise Cloud SLA Agreement</strong>. Click any of the suggested queries above or ask specific questions regarding uptime clauses, penalty fees, termination conditions, or maintenance windows.
+      <!-- VIEW: ASSISTANT -->
+      <section class="view active" id="view-assistant">
+        <div class="rag-layout">
+          <div class="panel chat-box">
+            <div class="panel-header" style="margin-bottom:10px;padding-bottom:8px;">
+              <div class="panel-title">💬 Conversational RAG Thread</div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-muted);">
+                <label for="topKSelect">Top-K:</label>
+                <select id="topKSelect" style="padding:3px 7px;font-size:11.5px;">
+                  <option value="3">3</option>
+                  <option value="4" selected>4</option>
+                  <option value="6">6</option>
+                  <option value="8">8</option>
+                </select>
               </div>
             </div>
+
+            <div class="task-bar">
+              <span style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;margin-right:4px;">Mode:</span>
+              <button class="task-chip active" data-task="qa" onclick="setTaskMode('qa')">Q&amp;A</button>
+              <button class="task-chip" data-task="summarize" onclick="setTaskMode('summarize')">Summarize</button>
+              <button class="task-chip" data-task="compare" onclick="setTaskMode('compare')">Compare Docs</button>
+              <button class="task-chip" data-task="extract" onclick="setTaskMode('extract')">Extract Fields</button>
+            </div>
+
+            <div class="doc-filter-row" id="docFilterRow">
+              <span style="font-weight:600;">Scope:</span>
+              <span class="text-dim">Loading documents…</span>
+            </div>
+
+            <div class="chat-messages" id="chatMessages"></div>
+
+            <form class="chat-input-bar" onsubmit="event.preventDefault(); sendQuery();">
+              <input type="text" id="queryInput" placeholder="Ask a question, request a summary, or compare documents…" autocomplete="off">
+              <button type="submit" class="btn btn-primary" id="askBtn">Ask →</button>
+            </form>
           </div>
 
-          <!-- Input Bar -->
-          <div class="input-bar">
-            <input type="text" class="chat-input" id="userQuery" placeholder="Ask a question about the active document..." onkeydown="if(event.key==='Enter') executeUserQuery()">
-            <button class="btn-ask" onclick="executeUserQuery()">Ask DocuMind →</button>
+          <div class="panel inspector-box">
+            <div class="panel-header" style="margin-bottom:4px;">
+              <div class="panel-title">📑 Source Citation Inspector</div>
+              <span class="badge badge-info" id="citationScoreBadge">Ready</span>
+            </div>
+            <div style="font-size:12px;color:var(--purple);font-weight:700;" id="citationHeader">
+              Select any citation pill in an assistant answer to verify the source passage.
+            </div>
+            <div class="inspector-body" id="citationInspectorBody">
+              No citation selected yet. Every response cites exact source filenames, page numbers, and relevance scores.
+            </div>
           </div>
+        </div>
+      </section>
+
+      <!-- VIEW: DOCUMENTS -->
+      <section class="view" id="view-documents">
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+            <div style="font-size:26px;margin-bottom:6px;">📄</div>
+            <div style="font-weight:700;font-size:14.5px;">Drop PDF, DOCX, TXT, MD, or CSV files here</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Supports multiple file upload • SHA-256 duplicate detection • Max 25 MB per file</div>
+            <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md,.csv" style="display:none" onchange="handleFiles(this.files)">
+            <div class="upload-controls" onclick="event.stopPropagation()">
+              <select id="uploadCollectionSelect"><option value="">No collection</option></select>
+              <select id="uploadVisibilitySelect">
+                <option value="workspace">Visibility: Workspace</option>
+                <option value="private">Visibility: Private (only me & admins)</option>
+                <option value="admins">Visibility: Admins only</option>
+              </select>
+              <button class="btn btn-primary btn-sm" onclick="document.getElementById('fileInput').click()">Select Files</button>
+            </div>
+          </div>
+          <div id="uploadStatus" style="font-size:12.5px;color:var(--text-muted);text-align:center;"></div>
+        </div>
+
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="panel-header">
+            <div class="panel-title">🗂️ Collections</div>
+            <form style="display:flex;gap:8px;flex-wrap:wrap;" onsubmit="event.preventDefault(); createCollection();">
+              <input type="text" id="newColName" placeholder="New collection name…" style="padding:6px 10px;width:190px;">
+              <button type="submit" class="btn btn-sm btn-primary">+ Create</button>
+            </form>
+          </div>
+          <div id="collectionsBar" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">📚 Indexed Documents</div>
+            <button class="btn btn-sm" onclick="loadDocuments()">↻ Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Document</th>
+                  <th>Collection</th>
+                  <th>Format</th>
+                  <th>Pages / Words / Chunks</th>
+                  <th>Size</th>
+                  <th>Access</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="documentsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: ANALYTICS DASHBOARD -->
+      <section class="view" id="view-dashboard">
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Documents by Format</div></div>
+            <div id="chartByType"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Queries by Generation Mode</div></div>
+            <div id="chartByMode"></div>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Recent Queries</div></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Question</th><th>Score</th><th>Latency</th><th>Status</th></tr></thead>
+                <tbody id="recentQueriesBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Recent Workspace Activity</div></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Action</th><th>User</th><th>Time</th></tr></thead>
+                <tbody id="recentActivityBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: WORKSPACE & AUDIT -->
+      <section class="view" id="view-workspace">
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">🏢 Create New Workspace</div>
+            </div>
+            <form style="display:flex;gap:8px;" onsubmit="event.preventDefault(); createWorkspace();">
+              <input type="text" id="newWsName" placeholder="e.g. Legal Compliance Team" style="flex:1;padding:9px 12px;">
+              <button type="submit" class="btn btn-primary">Create</button>
+            </form>
+            <div style="margin-top:16px;font-size:12px;color:var(--text-muted);" id="systemInfoBox"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">👥 Team Members (RBAC)</div>
+            </div>
+            <form style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;" onsubmit="event.preventDefault(); addMember();">
+              <input type="email" id="memberEmail" placeholder="registered user email" style="flex:1;min-width:160px;padding:7px 10px;">
+              <select id="memberRole" style="padding:7px 9px;">
+                <option value="member">member</option>
+                <option value="admin">admin</option>
+                <option value="viewer">viewer</option>
+              </select>
+              <button type="submit" class="btn btn-sm btn-primary">+ Add</button>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+                <tbody id="membersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">🛡️ Audit Logs</div>
+            <button class="btn btn-sm" onclick="loadWorkspaceData()">↻ Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Timestamp</th><th>Action</th><th>Resource</th><th>User</th><th>Details</th></tr></thead>
+              <tbody id="auditLogsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Auth Modal -->
+  <div class="modal-backdrop show" id="authModal">
+    <div class="modal-card">
+      <div class="brand" style="margin-bottom:14px;">
+        <div class="brand-icon">D</div>
+        <div>
+          <div class="brand-title">Sign in to DocuMind</div>
+          <div class="brand-sub">Enterprise AI Document Intelligence</div>
         </div>
       </div>
-
-      <!-- Right Pane: Citation Inspector & Document Corpus Viewer -->
-      <div class="panel">
-        <div class="panel-header">
-          <div class="panel-h">
-            <span>📑 Source Document Inspector</span>
-          </div>
-          <span style="font-size: 11.5px; color: var(--purple);" id="activeDocTitle">Cloud SLA Agreement</span>
+      <div class="tabs-inline">
+        <button class="btn btn-sm active" id="tabLogin" onclick="setAuthTab('login')">Sign In</button>
+        <button class="btn btn-sm" id="tabRegister" onclick="setAuthTab('register')">Create Account</button>
+      </div>
+      <form id="authForm" onsubmit="event.preventDefault(); submitAuth();">
+        <div class="form-field" id="nameFieldWrap" style="display:none;">
+          <label>Full Name</label>
+          <input type="text" id="authName" placeholder="Alex Rivera">
         </div>
-
-        <div class="inspector-meta">
-          <span>Corpus Explorer (Indexed Chunks)</span>
-          <span style="font-family: var(--font-mono); font-size: 11px;" id="chunkCount">4 Chunks</span>
+        <div class="form-field">
+          <label>Email Address</label>
+          <input type="email" id="authEmail" required placeholder="you@company.com">
         </div>
-
-        <!-- Full Document Corpus Text with Dynamic Snippet Highlighter -->
-        <div class="corpus-viewer" id="corpusView"></div>
-
-        <!-- Selected Citation Focus Card -->
-        <div class="citation-card" id="citationFocusCard">
-          <div class="citation-card-title">
-            <span id="focusCitationHeader">📍 Citation Focus: Section 1</span>
-            <span style="color: var(--purple);" id="focusMatchScore">Relevance: 98%</span>
-          </div>
-          <p id="focusCitationExcerpt" style="color: #cbd5e1; line-height: 1.5; font-family: var(--font-mono); font-size: 11.5px;">
-            Click on any citation pill in the chat responses to inspect the exact clause and page location here.
-          </p>
+        <div class="form-field">
+          <label>Password</label>
+          <input type="password" id="authPassword" required placeholder="••••••••">
         </div>
+        <div id="authError" style="color:#fca5a5;font-size:12px;margin-bottom:10px;display:none;"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-bottom:10px;" id="authSubmitBtn">Sign In</button>
+      </form>
+      <button type="button" class="btn" style="width:100%;" onclick="enterDemoWorkspace()">✨ Enter Pre-Seeded Demo Workspace</button>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:12px;text-align:center;">
+        All credentials and API keys stay strictly on the backend server.
       </div>
     </div>
   </div>
 
+  <!-- Document Preview Modal -->
+  <div class="modal-backdrop" id="previewModal" onclick="if(event.target===this) closePreview()">
+    <div class="modal-card wide">
+      <div class="panel-header" style="margin-bottom:10px;">
+        <div class="panel-title" id="previewTitle">Document Preview</div>
+        <button class="btn btn-sm" onclick="closePreview()">Close ✕</button>
+      </div>
+      <div id="previewMeta" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;"></div>
+      <div class="inspector-body" id="previewContent" style="max-height:60vh;"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
   <script>
-    // 6 Realistic Pre-Seeded Document Scenarios
-    const SCENARIOS = [
-      {
-        id: "sla",
-        name: "Enterprise Cloud SLA",
-        title: "Enterprise Cloud SLA Agreement (2025)",
-        questions: [
-          "What service credits apply if uptime drops below 95%?",
-          "When are scheduled maintenance windows permitted?",
-          "What is the penalty for late service delivery?"
-        ],
-        chunks: [
-          {
-            section: "Section 1: Availability & Maintenance",
-            page: 1,
-            text: "SECTION 1: SERVICE AVAILABILITY & MAINTENANCE. Provider commits to 99.95% monthly service availability for core cloud compute and managed database instances. Planned maintenance windows shall occur exclusively on Sundays between 02:00 UTC and 04:00 UTC with a mandatory 72 hours advance notification to client administrators."
-          },
-          {
-            section: "Section 2: SLA Credits & Refunds",
-            page: 2,
-            text: "SECTION 2: REFUND POLICY & SLA CREDITS. If monthly service availability drops below 99.95%, Client is entitled to Service Credits: 99.0% to 99.8% availability grants a 15% credit of monthly billing; 95.0% to 98.9% availability grants a 25% credit; and availability below 95.0% grants a 50% credit against the affected calendar month billing."
-          },
-          {
-            section: "Section 3: Penalty Clauses",
-            page: 4,
-            text: "SECTION 3: PENALTY CLAUSES & DELAY REMEDIES. Clause 4.2: In the event of late service delivery exceeding 14 business days, Provider incurs an automated penalty fee of 1.5% of total contract value per week of delay, capped at 15% maximum aggregate liability."
-          }
-        ]
-      },
-      {
-        id: "lease",
-        name: "Commercial Lease Agreement",
-        title: "Commercial Real Estate Lease (Unit 402)",
-        questions: [
-          "What are the early lease termination conditions and notice periods?",
-          "How is the security deposit refunded upon tenancy exit?",
-          "Who is liable for HVAC and structural repairs?"
-        ],
-        chunks: [
-          {
-            section: "Section 4: Early Termination",
-            page: 3,
-            text: "SECTION 4: EARLY TERMINATION CLAUSE. Tenant may terminate this lease prior to expiration by providing ninety (90) calendar days written notice and paying an early termination fee equivalent to three (3) months of base gross rent."
-          },
-          {
-            section: "Section 7: Security Deposit",
-            page: 6,
-            text: "SECTION 7: SECURITY DEPOSIT REFUND. The security deposit of $25,000 shall be returned to Tenant within thirty (30) days of premises surrender, subject to inspection for damages exceeding standard wear and tear."
-          },
-          {
-            section: "Section 11: Maintenance & Repairs",
-            page: 9,
-            text: "SECTION 11: REPAIRS AND MAINTENANCE. Landlord shall maintain all structural foundations, roof, and central HVAC systems at Landlord's sole expense, provided Tenant has not committed gross negligence."
-          }
-        ]
-      },
-      {
-        id: "employment",
-        name: "Executive Employment Contract",
-        title: "VP Engineering Employment & IP Agreement",
-        questions: [
-          "What is the post-employment non-compete duration and geographical scope?",
-          "What severance package is granted upon termination without cause?",
-          "Who owns intellectual property created during employment?"
-        ],
-        chunks: [
-          {
-            section: "Clause 9: Restrictive Covenants",
-            page: 7,
-            text: "CLAUSE 9: NON-COMPETITION AND NON-SOLICITATION. For a period of twelve (12) months following termination of employment, Executive shall not directly or indirectly engage in, manage, or advise any competing enterprise operating within North America or the European Union."
-          },
-          {
-            section: "Clause 14: Severance Package",
-            page: 11,
-            text: "CLAUSE 14: TERMINATION WITHOUT CAUSE. In the event Company terminates employment without Cause, Executive is entitled to twelve (12) months of base salary continuation and accelerated vesting of 50% of unvested equity options."
-          },
-          {
-            section: "Clause 18: Intellectual Property",
-            page: 14,
-            text: "CLAUSE 18: IP ASSIGNMENT. All inventions, patents, codebases, and trade secrets authored or conceived by Executive during employment hours or utilizing Company equipment belong exclusively to Company as work-for-hire."
-          }
-        ]
-      },
-      {
-        id: "architecture",
-        name: "Distributed System Architecture Spec",
-        title: "Payment Processing Distributed Architecture Spec",
-        questions: [
-          "What is the maximum allowed P99 latency SLA for payment endpoints?",
-          "How does cache invalidation behave across Redis clusters?",
-          "What rate limit thresholds trigger HTTP 429?"
-        ],
-        chunks: [
-          {
-            section: "Spec 2.1: Latency SLOs",
-            page: 2,
-            text: "SPEC 2.1: LATENCY COMMITMENTS. The checkout authorization API must maintain a P95 latency below 120ms and P99 latency below 350ms under peak load of 25,000 transactions per second."
-          },
-          {
-            section: "Spec 4.5: Distributed Caching",
-            page: 5,
-            text: "SPEC 4.5: CACHE INVALIDATION. Redis cluster nodes utilize dual-channel pub/sub invalidation. Stale key TTL is strictly configured to 300 seconds with event-driven immediate eviction on ledger balance updates."
-          },
-          {
-            section: "Spec 6.2: Rate Limiting",
-            page: 8,
-            text: "SPEC 6.2: RATE LIMITING & THROTTLING. Client API tokens are capped at 500 requests per minute. Excess traffic triggers HTTP 429 (Too Many Requests) with a Retry-After header calculated via exponential token bucket decay."
-          }
-        ]
-      },
-      {
-        id: "comparison",
-        name: "Multi-Doc Comparison (v1 vs v2)",
-        title: "Vendor Agreement Comparative Corpus (v1.0 vs v2.0)",
-        questions: [
-          "Compare the uptime SLA commitment between v1.0 and v2.0",
-          "Did penalty liability caps increase or decrease in the updated contract?",
-          "Which contract governs international data transfers?"
-        ],
-        chunks: [
-          {
-            section: "Contract v1.0 (2023) - Clause 2",
-            page: 1,
-            text: "CONTRACT V1.0: Availability commitment is 99.9% monthly. Aggregate delay penalty liability is strictly capped at 10% of annual contract spend."
-          },
-          {
-            section: "Contract v2.0 (2025) - Clause 2",
-            page: 1,
-            text: "CONTRACT V2.0: Availability commitment is upgraded to 99.95% monthly. Delay penalty liability cap increased to 15% of annual contract spend, reflecting heightened enterprise mission-critical standards."
-          },
-          {
-            section: "Contract v2.0 (2025) - Clause 12",
-            page: 4,
-            text: "CONTRACT V2.0 ADDENDUM: All cross-border data flows are governed by EU Standard Contractual Clauses (SCCs) and ISO 27001 / SOC 2 Type II audit certifications."
-          }
-        ]
-      },
-      {
-        id: "refusal",
-        name: "Out-of-Domain Guardrail Test",
-        title: "Strict Guardrail Grounding Corpus",
-        questions: [
-          "What is the best recipe for baking chocolate brownies?",
-          "Who won the 2024 ICC T20 World Cup?",
-          "What are the current stock prices of Apple and Microsoft?"
-        ],
-        chunks: [
-          {
-            section: "Corporate Code of Conduct",
-            page: 1,
-            text: "SECTION 1: APPLICABILITY. This enterprise code of conduct applies to internal cloud infrastructure operations, authorized employee access, and proprietary financial software governance."
-          }
-        ]
+    const API_BASE = window.location.protocol.startsWith('http') && window.location.port === '5002'
+      ? ''
+      : (window.location.protocol.startsWith('http') ? '' : 'http://localhost:5002');
+
+    let state = {
+      token: localStorage.getItem('documind_token') || '',
+      user: null,
+      workspaces: [],
+      workspaceId: localStorage.getItem('documind_ws') || '',
+      collections: [],
+      activeCollectionFilter: '',
+      documents: [],
+      selectedDocIds: new Set(),
+      conversations: [],
+      activeConversationId: null,
+      chatMessages: [],
+      taskType: 'qa',
+      authMode: 'login',
+      health: null,
+    };
+
+    function toast(msg, type = 'info') {
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      document.getElementById('toastWrap').appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0, v = bytes;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${units[i]}`;
+    }
+
+    async function api(path, opts = {}) {
+      const headers = Object.assign({}, opts.headers || {});
+      if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+      if (state.workspaceId) headers['X-Workspace-Id'] = state.workspaceId;
+      if (opts.json !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(opts.json);
+        delete opts.json;
       }
-    ];
-
-    let currentScenarioIdx = 0;
-    let chatLog = [];
-    let isGenerating = false;
-
-    function init() {
-      loadScenario(0);
-    }
-
-    function loadScenario(idx) {
-      currentScenarioIdx = idx;
-      document.querySelectorAll('.sample-pill').forEach((pill, i) => {
-        if (i === idx) pill.classList.add('active'); else pill.classList.remove('active');
-      });
-
-      const sc = SCENARIOS[idx];
-      document.getElementById('activeDocTitle').innerText = sc.title;
-      document.getElementById('chunkCount').innerText = `${sc.chunks.length} Chunks Indexed`;
-
-      // Render Suggested Questions
-      const qContainer = document.getElementById('suggestedQuestions');
-      qContainer.innerHTML = '';
-      sc.questions.forEach(q => {
-        const btn = document.createElement('button');
-        btn.className = 'q-chip';
-        btn.innerText = q;
-        btn.onclick = () => askQuestion(q);
-        qContainer.appendChild(btn);
-      });
-
-      // Render Corpus Text
-      renderCorpusViewer(sc.chunks);
-
-      // Reset Focus Card
-      document.getElementById('focusCitationHeader').innerText = `Corpus: ${sc.title}`;
-      document.getElementById('focusMatchScore').innerText = `Loaded`;
-      document.getElementById('focusCitationExcerpt').innerText = `Loaded ${sc.chunks.length} passages into active vector memory. Select a suggested query to test semantic retrieval.`;
-
-      // Add reset note in chat
-      appendAiGreeting(sc);
-    }
-
-    function renderCorpusViewer(chunks, highlightText = "") {
-      const viewer = document.getElementById('corpusView');
-      let html = '';
-      chunks.forEach((c, idx) => {
-        let chunkContent = escapeHtml(c.text);
-        if (highlightText && chunkContent.toLowerCase().includes(highlightText.toLowerCase())) {
-          const reg = new RegExp(`(${escapeRegex(highlightText)})`, 'gi');
-          chunkContent = chunkContent.replace(reg, `<span class="highlight-snippet">$1</span>`);
+      const res = await fetch(`${API_BASE}${path}`, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && path !== '/api/auth/login') {
+          showAuthModal();
         }
-        html += `<div style="margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px dashed rgba(255,255,255,0.06);">
-          <div style="color: var(--purple); font-weight: 700; margin-bottom: 4px;">[${c.section} - Page ${c.page}]</div>
-          <div>${chunkContent}</div>
-        </div>`;
-      });
-      viewer.innerHTML = html;
-    }
-
-    function appendAiGreeting(sc) {
-      const hist = document.getElementById('chatHistory');
-      const div = document.createElement('div');
-      div.className = "msg-card ai-msg";
-      div.innerHTML = `
-        <div class="ai-meta">
-          <span>DocuMind Intelligence</span>
-          <span style="color: var(--emerald);">● Corpus Switched</span>
-        </div>
-        <div>
-          Switched active context to <strong>${sc.title}</strong> (${sc.chunks.length} chunks). Ask any question or click a suggested prompt above.
-        </div>
-      `;
-      hist.appendChild(div);
-      hist.scrollTop = hist.scrollHeight;
-    }
-
-    function askQuestion(q) {
-      document.getElementById('userQuery').value = q;
-      executeUserQuery();
-    }
-
-    function executeUserQuery() {
-      if (isGenerating) return;
-      const input = document.getElementById('userQuery');
-      const q = input.value.trim();
-      if (!q) return;
-
-      appendUserMsg(q);
-      input.value = '';
-      isGenerating = true;
-
-      // SIGNATURE INTERACTION: Progressive Retrieval Step Indicator
-      const hist = document.getElementById('chatHistory');
-      const stepIndicator = document.createElement('div');
-      stepIndicator.className = "retrieval-step-box";
-      stepIndicator.innerHTML = `
-        <span class="retrieval-step-spin"></span>
-        <span id="stepLabel">Searching ${SCENARIOS[currentScenarioIdx].chunks.length} document chunks for semantic match...</span>
-      `;
-      hist.appendChild(stepIndicator);
-      hist.scrollTop = hist.scrollHeight;
-
-      const tStart = performance.now();
-      const sc = SCENARIOS[currentScenarioIdx];
-
-      setTimeout(() => {
-        // BM25 / Keyword Similarity Search
-        const stopWords = new Set(["the", "is", "at", "which", "on", "a", "an", "and", "or", "for", "with", "what", "when", "where", "how", "who", "whom", "this", "that", "from", "are", "was", "were", "been", "have", "has", "had", "does", "did"]);
-        const qTerms = q.toLowerCase().split(/\W+/).filter(w => w.length > 2 && !stopWords.has(w));
-
-        const scored = [];
-        sc.chunks.forEach(c => {
-          const tLower = c.text.toLowerCase();
-          let matchCount = 0;
-          qTerms.forEach(t => {
-            if (tLower.includes(t)) matchCount++;
-          });
-          if (matchCount > 0) {
-            scored.push({
-              chunk: c,
-              score: matchCount / Math.max(1, qTerms.length)
-            });
-          }
-        });
-
-        scored.sort((a, b) => b.score - a.score);
-
-        // Update step label
-        const stepLabel = document.getElementById('stepLabel');
-        if (stepLabel) {
-          stepLabel.innerText = scored.length > 0 
-            ? `Found ${scored.length} relevant passage${scored.length > 1 ? 's' : ''} (Top Match: ${(scored[0].score * 100).toFixed(0)}%). Synthesizing answer...`
-            : `Evaluating guardrails... Zero relevant passages found in active corpus.`;
-        }
-
-        setTimeout(() => {
-          stepIndicator.remove();
-          const elapsed = ((performance.now() - tStart) / 1000).toFixed(3);
-
-          // Check Hallucination Guardrail Refusal
-          const isRefusal = (scored.length === 0 || scored[0].score < 0.15 || currentScenarioIdx === 5);
-
-          if (isRefusal) {
-            renderRefusalResponse(q, elapsed);
-            isGenerating = false;
-          } else {
-            renderStreamingResponse(q, scored, elapsed);
-          }
-        }, 350);
-      }, 350);
-    }
-
-    function appendUserMsg(text) {
-      const hist = document.getElementById('chatHistory');
-      const div = document.createElement('div');
-      div.className = "msg-card user-msg";
-      div.innerText = text;
-      hist.appendChild(div);
-      hist.scrollTop = hist.scrollHeight;
-      chatLog.push({ role: "user", content: text });
-    }
-
-    function renderRefusalResponse(query, elapsed) {
-      const hist = document.getElementById('chatHistory');
-      const div = document.createElement('div');
-      div.className = "msg-card ai-msg";
-      div.innerHTML = `
-        <div class="ai-meta">
-          <span>DocuMind Grounding Guardrail</span>
-          <span style="color: var(--red);">⛔ Hallucination Refusal Triggered</span>
-        </div>
-        <div style="color: #fca5a5; line-height: 1.6;">
-          I am configured with strict grounding guardrails and cannot answer the question: <em>"${escapeHtml(query)}"</em> because the active document repository contains zero verified source passages on this topic.
-        </div>
-        <div class="telemetry-tag">
-          <span>⏱ Latency: ${elapsed}s</span>
-          <span>🛡️ Refusal Guardrail: PASS</span>
-          <span>📚 Grounded Chunks: 0</span>
-        </div>
-      `;
-      hist.appendChild(div);
-      hist.scrollTop = hist.scrollHeight;
-      chatLog.push({ role: "assistant", content: "Hallucination Refusal Triggered", status: "REFUSED" });
-    }
-
-    function renderStreamingResponse(query, scoredChunks, elapsed) {
-      const hist = document.getElementById('chatHistory');
-      const topChunk = scoredChunks[0].chunk;
-      const topScore = (scoredChunks[0].score * 100).toFixed(0);
-
-      // Synthesize answer text based on query context
-      let answerText = "";
-      const qL = query.toLowerCase();
-      if (qL.includes("uptime") || qL.includes("95")) {
-        answerText = "Under Section 2 of the agreement, if monthly service availability drops below 95.0%, the Client is entitled to a 50% service credit against the affected calendar month billing. For availability between 95.0% and 98.9%, a 25% credit applies.";
-      } else if (qL.includes("maintenance")) {
-        answerText = "According to Section 1, planned maintenance windows must occur exclusively on Sundays between 02:00 UTC and 04:00 UTC, with a mandatory 72 hours advance notification provided to client administrators.";
-      } else if (qL.includes("penalty") || qL.includes("late")) {
-        answerText = "Per Clause 4.2, in the event of late service delivery exceeding 14 business days, the Provider incurs an automated penalty fee of 1.5% of total contract value per week of delay, capped at 15% maximum aggregate liability.";
-      } else if (qL.includes("termination") || qL.includes("lease")) {
-        answerText = "Under Section 4, the Tenant may execute early termination by providing ninety (90) calendar days written notice and paying an early termination fee equivalent to three (3) months of base gross rent.";
-      } else if (qL.includes("deposit")) {
-        answerText = "Section 7 dictates that the $25,000 security deposit must be refunded to the Tenant within thirty (30) days of premises surrender, subject to inspection for wear and tear.";
-      } else if (qL.includes("hvac") || qL.includes("structural")) {
-        answerText = "According to Section 11, the Landlord is legally responsible for maintaining structural foundations, roof, and central HVAC systems at their sole expense.";
-      } else if (qL.includes("non-compete")) {
-        answerText = "Clause 9 establishes a twelve (12) month post-employment non-compete restriction covering competing enterprises operating within North America or the European Union.";
-      } else if (qL.includes("severance")) {
-        answerText = "Per Clause 14, termination without cause entitles the Executive to twelve (12) months of base salary continuation and accelerated vesting of 50% of unvested equity options.";
-      } else if (qL.includes("p99") || qL.includes("latency")) {
-        answerText = "Spec 2.1 commits to a maximum P95 latency under 120ms and P99 latency under 350ms under peak load of 25,000 transactions per second.";
-      } else if (qL.includes("redis") || qL.includes("cache")) {
-        answerText = "Spec 4.5 specifies that Redis cluster nodes utilize dual-channel pub/sub invalidation, with key TTL configured to 300 seconds and event-driven eviction on ledger updates.";
-      } else if (qL.includes("rate limit") || qL.includes("429")) {
-        answerText = "Spec 6.2 states that tokens are capped at 500 requests per minute. Excess traffic triggers HTTP 429 with Retry-After headers generated via exponential token bucket decay.";
-      } else if (qL.includes("v1") && qL.includes("v2")) {
-        answerText = "In Contract v2.0, the uptime commitment is upgraded from 99.9% to 99.95%, and the delay penalty liability cap increased from 10% to 15% of annual contract spend.";
-      } else {
-        answerText = `Based on ${topChunk.section} (Page ${topChunk.page}): "${topChunk.text}"`;
+        throw new Error(data.error || `Request failed (${res.status})`);
       }
+      return data;
+    }
 
-      // Create streaming response bubble
-      const div = document.createElement('div');
-      div.className = "msg-card ai-msg";
+    // ---------- Auth ----------
+    function showAuthModal() {
+      document.getElementById('authModal').classList.add('show');
+    }
+    function hideAuthModal() {
+      document.getElementById('authModal').classList.remove('show');
+    }
+    function setAuthTab(mode) {
+      state.authMode = mode;
+      document.getElementById('tabLogin').classList.toggle('btn-primary', mode === 'login');
+      document.getElementById('tabRegister').classList.toggle('btn-primary', mode === 'register');
+      document.getElementById('nameFieldWrap').style.display = mode === 'register' ? 'flex' : 'none';
+      document.getElementById('authSubmitBtn').textContent = mode === 'register' ? 'Create Account' : 'Sign In';
+      document.getElementById('authError').style.display = 'none';
+    }
 
-      const citationsHtml = `
-        <div class="citation-pills-row">
-          <span style="font-size: 11px; font-weight: 700; color: var(--purple); display: inline-flex; align-items: center;">Verified Sources:</span>
-          ${scoredChunks.slice(0, 3).map((sc, i) => `
-            <span class="cite-pill ${i===0?'active':''}" onclick='focusCitation(${JSON.stringify(sc.chunk.section)}, ${sc.chunk.page}, ${JSON.stringify(sc.chunk.text)}, ${(sc.score*100).toFixed(0)})'>
-              📍 ${escapeHtml(sc.chunk.section)} (p.${sc.chunk.page})
+    async function submitAuth() {
+      const errEl = document.getElementById('authError');
+      errEl.style.display = 'none';
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const name = document.getElementById('authName').value.trim();
+      try {
+        const endpoint = state.authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+        const data = await api(endpoint, { method: 'POST', json: { email, password, name } });
+        applySession(data);
+        toast(state.authMode === 'register' ? 'Account created!' : 'Signed in!', 'success');
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.style.display = 'block';
+      }
+    }
+
+    async function enterDemoWorkspace() {
+      try {
+        const data = await api('/api/auth/demo', { method: 'POST' });
+        applySession(data);
+        toast('Entered pre-seeded demo workspace.', 'success');
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    }
+
+    function applySession(data) {
+      state.token = data.token;
+      state.user = data.user;
+      state.workspaces = data.workspaces || [];
+      localStorage.setItem('documind_token', state.token);
+      if (!state.workspaces.find(w => w.id === state.workspaceId)) {
+        state.workspaceId = state.workspaces[0]?.id || '';
+        localStorage.setItem('documind_ws', state.workspaceId);
+      }
+      hideAuthModal();
+      renderSessionHeader();
+      refreshAll();
+    }
+
+    function logout() {
+      localStorage.removeItem('documind_token');
+      localStorage.removeItem('documind_ws');
+      state.token = '';
+      state.user = null;
+      state.conversations = [];
+      state.activeConversationId = null;
+      showAuthModal();
+    }
+
+    function renderSessionHeader() {
+      document.getElementById('currentUserName').textContent = state.user?.name || '—';
+      document.getElementById('currentUserEmail').textContent = state.user?.email || '—';
+      const sel = document.getElementById('workspaceSelect');
+      sel.innerHTML = state.workspaces.map(w =>
+        `<option value="${escapeHtml(w.id)}" ${w.id === state.workspaceId ? 'selected' : ''}>${escapeHtml(w.name)} (${escapeHtml(w.role)})</option>`
+      ).join('');
+    }
+
+    async function switchWorkspace(wsId) {
+      state.workspaceId = wsId;
+      state.activeConversationId = null;
+      state.selectedDocIds.clear();
+      localStorage.setItem('documind_ws', wsId);
+      await refreshAll();
+      toast('Switched workspace.');
+    }
+
+    // ---------- Navigation ----------
+    function showView(view) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(`view-${view}`).classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
+      document.getElementById('sidebar').classList.remove('open');
+
+      const titles = {
+        assistant: ['AI Document Assistant', 'Hybrid BM25 + TF-IDF vector retrieval with page-level citations and strict grounding guardrails.'],
+        documents: ['Document Management', 'Upload PDF, DOCX, TXT, MD, or CSV files with collections, deduplication, and RBAC visibility.'],
+        dashboard: ['Analytics & Usage', 'Live workspace metrics from SQLite: indexed corpus, retrieval latency, and query modes.'],
+        workspace: ['Workspace, Team & Audit', 'Manage workspaces, team RBAC roles, provider status, and security audit logs.'],
+      };
+      document.getElementById('pageTitle').textContent = titles[view][0];
+      document.getElementById('pageSubtitle').textContent = titles[view][1];
+
+      if (view === 'dashboard') loadAnalytics();
+      if (view === 'workspace') loadWorkspaceData();
+      if (view === 'documents') loadDocuments();
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch(`${API_BASE}/api/health`);
+        if (!res.ok) throw new Error('Backend unavailable');
+        const h = await res.json();
+        state.health = h;
+        state.offlineMode = false;
+        const providerLabel = h.llm_provider?.configured
+          ? `${h.llm_provider.provider.toUpperCase()}`
+          : 'LOCAL HYBRID';
+        document.getElementById('engineStatusPill').innerHTML = `<span class="dot"></span> ${escapeHtml(providerLabel)} • ${escapeHtml(h.version)}`;
+      } catch {
+        state.offlineMode = true;
+        const pill = document.getElementById('engineStatusPill');
+        pill.style.color = 'var(--amber)';
+        pill.style.borderColor = 'rgba(245,158,11,0.4)';
+        pill.style.background = 'rgba(245,158,11,0.12)';
+        pill.innerHTML = `<span class="dot"></span> STATIC DEMO (Start app.py for full API)`;
+      }
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadCollections(), loadDocuments(), loadConversations()]);
+      renderChatMessages();
+    }
+
+    // ---------- Collections & Documents ----------
+    async function loadCollections() {
+      try {
+        state.collections = await api('/api/collections');
+        const upSel = document.getElementById('uploadCollectionSelect');
+        upSel.innerHTML = `<option value="">No collection</option>` +
+          state.collections.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+
+        const bar = document.getElementById('collectionsBar');
+        bar.innerHTML = `
+          <button class="doc-chip ${!state.activeCollectionFilter ? 'selected' : ''}" onclick="filterCollection('')">All Documents</button>
+          ${state.collections.map(c => `
+            <span class="doc-chip ${state.activeCollectionFilter === c.id ? 'selected' : ''}" onclick="filterCollection('${escapeHtml(c.id)}')">
+              ${escapeHtml(c.name)} <span style="opacity:0.65;">(${c.doc_count})</span>
             </span>
           `).join('')}
-        </div>
-      `;
-
-      div.innerHTML = `
-        <div class="ai-meta">
-          <span>DocuMind Synthesis</span>
-          <span style="color: var(--emerald);">✓ Grounded Answer (${topScore}% match)</span>
-        </div>
-        <div class="stream-text" style="color: #e2e8f0; line-height: 1.6;"></div>
-        ${citationsHtml}
-        <div class="telemetry-tag">
-          <span>⏱ Retrieval Latency: ${elapsed}s</span>
-          <span>🎯 Top BM25 Score: ${topScore}%</span>
-          <span>📚 Chunks Ingested: ${scoredChunks.length}</span>
-          <span>🔒 Guardrail Grounding: Active</span>
-        </div>
-      `;
-
-      hist.appendChild(div);
-      hist.scrollTop = hist.scrollHeight;
-
-      // SIGNATURE INTERACTION: Streaming text typing animation
-      const streamContainer = div.querySelector('.stream-text');
-      const words = answerText.split(' ');
-      let wordIdx = 0;
-
-      const timer = setInterval(() => {
-        if (wordIdx < words.length) {
-          streamContainer.innerHTML += words[wordIdx] + ' ';
-          wordIdx++;
-          hist.scrollTop = hist.scrollHeight;
-        } else {
-          clearInterval(timer);
-          isGenerating = false;
-          // Focus the top citation in the right-hand inspector
-          focusCitation(topChunk.section, topChunk.page, topChunk.text, topScore);
-        }
-      }, 25);
-
-      chatLog.push({ role: "assistant", content: answerText, citations: scoredChunks.map(s => s.chunk) });
+        `;
+      } catch (e) { console.error(e); }
     }
 
-    // INSPECTOR INTERACTION
-    function focusCitation(section, page, excerpt, score) {
-      document.getElementById('focusCitationHeader').innerText = `📍 ${section} (Page ${page})`;
-      document.getElementById('focusMatchScore').innerText = `Relevance: ${score}%`;
-      document.getElementById('focusCitationExcerpt').innerText = `"${excerpt}"`;
-
-      // Highlight in full corpus viewer
-      renderCorpusViewer(SCENARIOS[currentScenarioIdx].chunks, excerpt.slice(0, 60));
+    function filterCollection(colId) {
+      state.activeCollectionFilter = colId;
+      loadCollections();
+      loadDocuments();
     }
 
-    function exportChatTranscript() {
-      if (!chatLog.length) {
-        alert("No chat conversation to export yet.");
+    async function createCollection() {
+      const inp = document.getElementById('newColName');
+      const name = inp.value.trim();
+      if (!name) return;
+      try {
+        await api('/api/collections', { method: 'POST', json: { name } });
+        inp.value = '';
+        await loadCollections();
+        toast(`Collection "${name}" created.`, 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function loadDocuments() {
+      try {
+        const q = state.activeCollectionFilter ? `?collection_id=${encodeURIComponent(state.activeCollectionFilter)}` : '';
+        state.documents = await api(`/api/documents${q}`);
+        document.getElementById('navDocCount').textContent = state.documents.length;
+        renderDocFilterRow();
+        renderDocumentsTable();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function renderDocFilterRow() {
+      const row = document.getElementById('docFilterRow');
+      if (!state.documents.length) {
+        row.innerHTML = `<span style="font-weight:600;">Scope:</span> <span style="color:var(--text-dim);">No documents indexed yet — upload files in the Documents tab.</span>`;
         return;
       }
-      const md = `# DocuMind — Grounded RAG Chat Transcript
-Corpus: ${SCENARIOS[currentScenarioIdx].title}
-Date: ${new Date().toLocaleString()}
+      row.innerHTML = `<span style="font-weight:600;">Scope:</span>
+        <span class="doc-chip ${state.selectedDocIds.size === 0 ? 'selected' : ''}" onclick="state.selectedDocIds.clear(); renderDocFilterRow();">All (${state.documents.length})</span>` +
+        state.documents.map(d => {
+          const sel = state.selectedDocIds.has(d.id);
+          return `<span class="doc-chip ${sel ? 'selected' : ''}" onclick="toggleDocScope('${escapeHtml(d.id)}')">${escapeHtml(d.filename)}</span>`;
+        }).join('');
+    }
 
-${chatLog.map(m => `### ${m.role.toUpperCase()}:\n${m.content}\n`).join('\n---\n')}
-`;
+    function toggleDocScope(docId) {
+      if (state.selectedDocIds.has(docId)) state.selectedDocIds.delete(docId);
+      else state.selectedDocIds.add(docId);
+      renderDocFilterRow();
+    }
+
+    function renderDocumentsTable() {
+      const tbody = document.getElementById('documentsTableBody');
+      if (!state.documents.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No documents in this view. Drop PDF, DOCX, TXT, MD, or CSV files above to start indexing.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = state.documents.map(d => `
+        <tr>
+          <td>
+            <div style="font-weight:700;">${escapeHtml(d.filename)}</div>
+            <div style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono);">${escapeHtml((d.content_hash || '').slice(0, 12))}…</div>
+          </td>
+          <td>${escapeHtml(d.collection_name || '—')}</td>
+          <td><span class="badge badge-info">${escapeHtml(d.file_ext)}</span></td>
+          <td style="font-family:var(--font-mono);font-size:12px;">${d.page_count}p / ${d.word_count}w / ${d.chunk_count}c</td>
+          <td style="font-family:var(--font-mono);font-size:12px;">${formatBytes(d.file_size)}</td>
+          <td><span class="badge ${d.visibility === 'private' ? 'badge-warn' : 'badge-ok'}">${escapeHtml(d.visibility)}</span></td>
+          <td><span class="badge ${d.status === 'indexed' ? 'badge-ok' : 'badge-err'}">${escapeHtml(d.status)}</span></td>
+          <td>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="previewDocument('${escapeHtml(d.id)}')">Preview</button>
+              <button class="btn btn-sm" onclick="reindexDocument('${escapeHtml(d.id)}')">Re-index</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteDocument('${escapeHtml(d.id)}', '${escapeHtml(d.filename)}')">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Drag & Drop upload
+    const dropzone = document.getElementById('dropzone');
+    ['dragover', 'dragenter'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('dragover'); }));
+    ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('dragover'); }));
+    dropzone.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+
+    async function handleFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      const status = document.getElementById('uploadStatus');
+      status.textContent = `Uploading & indexing ${fileList.length} file(s)…`;
+      const fd = new FormData();
+      Array.from(fileList).forEach(f => fd.append('files', f));
+      const colId = document.getElementById('uploadCollectionSelect').value;
+      const vis = document.getElementById('uploadVisibilitySelect').value;
+      if (colId) fd.append('collection_id', colId);
+      fd.append('visibility', vis);
+      try {
+        const res = await api('/api/upload', { method: 'POST', body: fd });
+        let msg = `${res.message} (${res.chunks_created} chunks created)`;
+        if (res.errors?.length) msg += ` • ${res.errors.length} skipped: ${res.errors[0].error}`;
+        status.textContent = msg;
+        toast(res.message, 'success');
+        await Promise.all([loadDocuments(), loadCollections()]);
+      } catch (e) {
+        status.textContent = `Error: ${e.message}`;
+        toast(e.message, 'error');
+      } finally {
+        document.getElementById('fileInput').value = '';
+      }
+    }
+
+    async function previewDocument(docId) {
+      try {
+        const data = state.offlineMode
+          ? { filename: 'sla_agreement.txt', page_count: 2, word_count: 185, chunks: STANDALONE_CHUNKS }
+          : await api(`/api/documents/${docId}/content`);
+        document.getElementById('previewTitle').textContent = `📄 ${data.filename}`;
+        document.getElementById('previewMeta').textContent = `${data.page_count} page(s) • ${data.word_count} words • ${data.chunks.length} indexed chunks`;
+        document.getElementById('previewContent').innerHTML = data.chunks.map(c =>
+          `<div style="margin-bottom:14px;padding-bottom:10px;border-bottom:1px dashed rgba(255,255,255,0.08);">
+            <div style="color:var(--purple);font-weight:700;margin-bottom:4px;">[Page ${c.page} • ${escapeHtml(c.section || 'Overview')}]</div>
+            <div>${escapeHtml(c.text)}</div>
+          </div>`
+        ).join('') || 'No extracted chunks.';
+        document.getElementById('previewModal').classList.add('show');
+      } catch (e) { toast(e.message, 'error'); }
+    }
+    function closePreview() { document.getElementById('previewModal').classList.remove('show'); }
+
+    async function reindexDocument(docId) {
+      try {
+        const res = await api(`/api/documents/${docId}/reindex`, { method: 'POST', json: { chunk_size: 250, overlap: 40 } });
+        toast(res.message, 'success');
+        loadDocuments();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function deleteDocument(docId, name) {
+      if (!confirm(`Delete "${name}" and all its indexed chunks?`)) return;
+      try {
+        await api(`/api/documents/${docId}`, { method: 'DELETE' });
+        state.selectedDocIds.delete(docId);
+        toast(`Deleted ${name}.`, 'success');
+        await Promise.all([loadDocuments(), loadCollections()]);
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---------- Conversations & RAG Assistant ----------
+    async function loadConversations() {
+      try {
+        state.conversations = await api('/api/conversations');
+        renderConversationList();
+      } catch (e) { console.error(e); }
+    }
+
+    function renderConversationList() {
+      const el = document.getElementById('conversationList');
+      if (!state.conversations.length) {
+        el.innerHTML = `<div style="font-size:11.5px;color:var(--text-dim);padding:4px;">No conversations yet.</div>`;
+        return;
+      }
+      el.innerHTML = state.conversations.map(c => `
+        <div class="conv-item ${c.id === state.activeConversationId ? 'active' : ''}" onclick="openConversation('${escapeHtml(c.id)}')">
+          <span class="conv-title">💬 ${escapeHtml(c.title)}</span>
+          <button class="conv-del" title="Delete" onclick="event.stopPropagation(); deleteConversation('${escapeHtml(c.id)}')">×</button>
+        </div>
+      `).join('');
+    }
+
+    function startNewConversation() {
+      state.activeConversationId = null;
+      state.chatMessages = [];
+      renderConversationList();
+      renderChatMessages();
+      showView('assistant');
+      document.getElementById('queryInput').focus();
+    }
+
+    async function openConversation(convId) {
+      try {
+        const data = await api(`/api/conversations/${convId}`);
+        state.activeConversationId = convId;
+        state.chatMessages = data.messages || [];
+        renderConversationList();
+        renderChatMessages();
+        showView('assistant');
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function deleteConversation(convId) {
+      try {
+        await api(`/api/conversations/${convId}`, { method: 'DELETE' });
+        if (state.activeConversationId === convId) startNewConversation();
+        await loadConversations();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function setTaskMode(mode) {
+      state.taskType = mode;
+      document.querySelectorAll('.task-chip').forEach(ch => ch.classList.toggle('active', ch.dataset.task === mode));
+      const placeholders = {
+        qa: 'Ask a grounded question about your documents…',
+        summarize: 'What focus should the summary emphasize? (e.g. key terms and SLAs)',
+        compare: 'What clauses or metrics would you like to compare across documents?',
+        extract: 'Which structured entities should be extracted? (e.g. dates, amounts, penalties)',
+      };
+      document.getElementById('queryInput').placeholder = placeholders[mode];
+    }
+
+    function renderChatMessages() {
+      const box = document.getElementById('chatMessages');
+      if (!state.chatMessages.length) {
+        box.innerHTML = `
+          <div class="msg msg-assistant">
+            <div class="msg-meta"><span>DocuMind Intelligence</span><span style="color:var(--emerald);">● Grounded &amp; Ready</span></div>
+            Ask any question across your indexed documents. Responses include verified page-level source citations, hybrid retrieval scores, and strict insufficient-evidence guardrails.
+            <div class="citation-row">
+              <button class="cite-pill" onclick="quickAsk('What service credits apply if uptime drops below 95%?')">Uptime credits &lt;95%?</button>
+              <button class="cite-pill" onclick="quickAsk('What is the penalty for late service delivery?')">Late delivery penalty?</button>
+              <button class="cite-pill" onclick="setTaskMode('summarize'); quickAsk('Summarize the key terms and obligations.')">Summarize document</button>
+              <button class="cite-pill" onclick="setTaskMode('extract'); quickAsk('Extract all dates, percentages, and clauses.')">Extract structured fields</button>
+            </div>
+          </div>`;
+        return;
+      }
+      box.innerHTML = state.chatMessages.map((m, idx) => buildMsgHtml(m, idx)).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function buildMsgHtml(m, idx) {
+      if (m.role === 'user') {
+        return `<div class="msg msg-user">${escapeHtml(m.content)}</div>`;
+      }
+      const tel = m.telemetry || {};
+      const refused = tel.mode === 'grounded_refusal';
+      const cites = m.citations || [];
+      const citeHtml = cites.length ? `
+        <div class="citation-row">
+          <span style="font-size:11px;font-weight:700;color:var(--purple);align-self:center;">Sources:</span>
+          ${cites.map((c, ci) => `
+            <button class="cite-pill" onclick="focusCitation(${idx}, ${ci})">
+              📍 ${escapeHtml(c.source)} (p.${c.page})
+            </button>
+          `).join('')}
+        </div>` : '';
+      const telHtml = tel.latency_ms !== undefined ? `
+        <div class="telemetry-line">
+          <span>⏱ ${tel.latency_ms}ms</span>
+          <span>🎯 Score: ${((tel.rerank_score ?? tel.top_score ?? 0) * 100).toFixed(0)}%</span>
+          <span>📚 Chunks: ${tel.chunks_retrieved ?? 0}</span>
+          <span>⚙️ ${escapeHtml(tel.mode || 'local')}</span>
+        </div>` : '';
+      return `
+        <div class="msg msg-assistant">
+          <div class="msg-meta">
+            <span>DocuMind Synthesis</span>
+            <span style="color:${refused ? 'var(--red)' : 'var(--emerald)'};">${refused ? '⛔ Insufficient Evidence' : '✓ Grounded Answer'}</span>
+          </div>
+          <div>${escapeHtml(m.content)}</div>
+          ${citeHtml}
+          ${telHtml}
+        </div>`;
+    }
+
+    function focusCitation(msgIdx, citeIdx) {
+      const msg = state.chatMessages[msgIdx];
+      const c = msg?.citations?.[citeIdx];
+      if (!c) return;
+      document.getElementById('citationHeader').textContent = `📍 ${c.source} — Page ${c.page} (${c.section || 'Overview'})`;
+      document.getElementById('citationScoreBadge').textContent = `Rerank ${(c.score * 100).toFixed(0)}%`;
+      document.getElementById('citationInspectorBody').innerHTML =
+        `<div style="color:var(--text-dim);margin-bottom:8px;">BM25: ${c.bm25_score ?? 0} • Vector Cosine: ${c.vector_score ?? 0}</div>` +
+        `<div class="highlight-mark">${escapeHtml(c.full_text || c.excerpt)}</div>`;
+    }
+
+    function quickAsk(text) {
+      document.getElementById('queryInput').value = text;
+      sendQuery();
+    }
+
+    async function sendQuery() {
+      const inp = document.getElementById('queryInput');
+      const question = inp.value.trim();
+      if (!question) return;
+
+      const askBtn = document.getElementById('askBtn');
+      askBtn.disabled = true;
+      inp.value = '';
+      state.chatMessages.push({ role: 'user', content: question });
+      renderChatMessages();
+
+      const box = document.getElementById('chatMessages');
+      const loader = document.createElement('div');
+      loader.className = 'retrieval-indicator';
+      loader.innerHTML = `<span class="spinner"></span> Running hybrid BM25 + TF-IDF RRF retrieval &amp; citation grounding…`;
+      box.appendChild(loader);
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        let res;
+        if (state.offlineMode) {
+          const t0 = performance.now();
+          const stop = new Set(['the','is','at','which','on','a','an','and','or','for','with','what','when','where','how','who','this','that','from','are','was','were','can','will','should','if']);
+          const terms = question.toLowerCase().split(/\W+/).filter(w => w.length > 2 && !stop.has(w));
+          const scored = STANDALONE_CHUNKS.map(c => {
+            const tl = c.text.toLowerCase();
+            const hits = terms.filter(t => tl.includes(t)).length;
+            return { ...c, score: terms.length ? hits / terms.length : 0, bm25_score: hits, vector_score: terms.length ? +(hits / terms.length).toFixed(2) : 0, full_text: c.text, excerpt: c.text };
+          }).filter(c => c.score > 0).sort((a, b) => b.score - a.score);
+          const ms = +(performance.now() - t0).toFixed(2);
+          if (!scored.length && state.taskType !== 'summarize') {
+            res = {
+              conversation_id: 'local',
+              answer: `The sample document does not contain sufficient verified information to answer: '${question}'. Run "python app.py" locally to upload your own PDF, DOCX, or TXT files.`,
+              citations: [],
+              telemetry: { latency_ms: ms, chunks_retrieved: 0, top_score: 0, rerank_score: 0, mode: 'grounded_refusal' }
+            };
+          } else {
+            const picks = (state.taskType === 'summarize' ? STANDALONE_CHUNKS : scored).slice(0, 3);
+            res = {
+              conversation_id: 'local',
+              answer: picks.map(p => `${p.text} [Ref: ${p.source}, p.${p.page}]`).join('\n\n'),
+              citations: picks,
+              telemetry: { latency_ms: ms, chunks_retrieved: picks.length, top_score: picks[0].score || 1, rerank_score: picks[0].score || 1, mode: 'static_preview_extractive' }
+            };
+          }
+        } else {
+          res = await api('/api/query', {
+            method: 'POST',
+            json: {
+              question,
+              top_k: parseInt(document.getElementById('topKSelect').value, 10),
+              doc_ids: state.selectedDocIds.size ? Array.from(state.selectedDocIds) : null,
+              conversation_id: state.activeConversationId,
+              task_type: state.taskType,
+            }
+          });
+        }
+        loader.remove();
+        state.activeConversationId = res.conversation_id;
+        state.chatMessages.push({
+          role: 'assistant',
+          content: res.answer,
+          citations: res.citations || [],
+          telemetry: res.telemetry || {},
+        });
+        renderChatMessages();
+        if (res.citations?.length) focusCitation(state.chatMessages.length - 1, 0);
+        if (!state.offlineMode) await loadConversations();
+      } catch (e) {
+        loader.remove();
+        state.chatMessages.push({
+          role: 'assistant',
+          content: `Error: ${e.message}`,
+          citations: [],
+          telemetry: { mode: 'grounded_refusal', latency_ms: 0, chunks_retrieved: 0 },
+        });
+        renderChatMessages();
+        toast(e.message, 'error');
+      } finally {
+        askBtn.disabled = false;
+      }
+    }
+
+    function exportTranscript() {
+      if (!state.chatMessages.length) { toast('No conversation to export yet.'); return; }
+      const md = `# DocuMind Conversation Transcript\nDate: ${new Date().toISOString()}\n\n` +
+        state.chatMessages.map(m => `### ${m.role.toUpperCase()}\n${m.content}\n`).join('\n---\n');
       const blob = new Blob([md], { type: 'text/markdown' });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = `documind_transcript_${SCENARIOS[currentScenarioIdx].id}.md`;
+      a.href = URL.createObjectURL(blob);
+      a.download = `documind_transcript_${state.activeConversationId || 'chat'}.md`;
       a.click();
     }
 
-    function escapeHtml(text) {
-      return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    // ---------- Analytics Dashboard ----------
+    async function loadAnalytics() {
+      try {
+        const data = await api('/api/analytics');
+        const d = data.documents, u = data.ai_usage;
+        const kpis = [
+          ['Total Documents', d.total, `${d.indexed} indexed • ${d.failed} failed`],
+          ['Indexed Chunks', d.total_chunks, `${d.total_pages} pages • ${d.total_words.toLocaleString()} words`],
+          ['Storage Used', formatBytes(d.storage_bytes), 'Persistent workspace storage'],
+          ['Total Queries', u.total_queries, `${u.refusal_count} guardrail refusals`],
+          ['Avg Latency', `${u.avg_latency_ms} ms`, `Avg ${u.avg_chunks_retrieved} chunks/query`],
+          ['Conversations', data.conversations.total, `${u.total_tokens.toLocaleString()} est. tokens`],
+        ];
+        document.getElementById('kpiGrid').innerHTML = kpis.map(([lbl, val, sub]) => `
+          <div class="kpi-card">
+            <div class="kpi-label">${escapeHtml(lbl)}</div>
+            <div class="kpi-value">${escapeHtml(val)}</div>
+            <div class="kpi-sub">${escapeHtml(sub)}</div>
+          </div>`).join('');
+
+        const renderBars = (elId, items, key) => {
+          const el = document.getElementById(elId);
+          if (!items?.length) { el.innerHTML = `<div class="empty-state">No data recorded yet.</div>`; return; }
+          const max = Math.max(...items.map(i => i.count), 1);
+          el.innerHTML = items.map(i => `
+            <div class="bar-row">
+              <div class="bar-label">${escapeHtml(i[key])}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${(i.count / max) * 100}%"></div></div>
+              <div class="bar-val">${i.count}</div>
+            </div>`).join('');
+        };
+        renderBars('chartByType', d.by_type, 'file_ext');
+        renderBars('chartByMode', u.by_mode, 'mode');
+
+        document.getElementById('recentQueriesBody').innerHTML = data.recent_queries.length
+          ? data.recent_queries.map(q => `
+            <tr>
+              <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(q.question)}</td>
+              <td style="font-family:var(--font-mono);">${(q.top_score * 100).toFixed(0)}%</td>
+              <td style="font-family:var(--font-mono);">${q.latency_ms}ms</td>
+              <td><span class="badge ${q.refused ? 'badge-err' : 'badge-ok'}">${q.refused ? 'Refused' : 'Grounded'}</span></td>
+            </tr>`).join('')
+          : `<tr><td colspan="4" class="empty-state">No queries logged yet.</td></tr>`;
+
+        document.getElementById('recentActivityBody').innerHTML = data.recent_activity.length
+          ? data.recent_activity.map(a => `
+            <tr>
+              <td><span class="badge badge-info">${escapeHtml(a.action)}</span></td>
+              <td>${escapeHtml(a.user_email || 'system')}</td>
+              <td style="font-family:var(--font-mono);font-size:11px;">${escapeHtml(a.created_at.replace('T', ' ').slice(0, 19))}</td>
+            </tr>`).join('')
+          : `<tr><td colspan="3" class="empty-state">No activity yet.</td></tr>`;
+      } catch (e) { toast(e.message, 'error'); }
     }
 
-    function escapeRegex(string) {
-      return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // ---------- Workspace, RBAC & Audit Logs ----------
+    async function loadWorkspaceData() {
+      if (!state.workspaceId) return;
+      try {
+        const [members, logs] = await Promise.all([
+          api(`/api/workspaces/${state.workspaceId}/members`),
+          api('/api/audit-logs'),
+        ]);
+        document.getElementById('membersTableBody').innerHTML = members.map(m => `
+          <tr>
+            <td>${escapeHtml(m.name)}</td>
+            <td>${escapeHtml(m.email)}</td>
+            <td><span class="badge ${m.role === 'owner' ? 'badge-ok' : 'badge-info'}">${escapeHtml(m.role)}</span></td>
+            <td>${m.role !== 'owner' ? `<button class="btn btn-sm btn-danger" onclick="removeMember('${escapeHtml(m.id)}')">Remove</button>` : ''}</td>
+          </tr>`).join('');
+
+        document.getElementById('auditLogsBody').innerHTML = logs.length
+          ? logs.map(l => `
+            <tr>
+              <td style="font-family:var(--font-mono);font-size:11px;">${escapeHtml(l.created_at.replace('T', ' ').slice(0, 19))}</td>
+              <td><span class="badge badge-info">${escapeHtml(l.action)}</span></td>
+              <td>${escapeHtml(l.resource_type)}</td>
+              <td>${escapeHtml(l.user_email || '—')}</td>
+              <td style="font-family:var(--font-mono);font-size:11px;color:var(--text-dim);">${escapeHtml(JSON.stringify(l.details || {}))}</td>
+            </tr>`).join('')
+          : `<tr><td colspan="5" class="empty-state">No audit logs recorded yet.</td></tr>`;
+
+        const llm = state.health?.llm_provider || {};
+        document.getElementById('systemInfoBox').innerHTML = `
+          <div><strong>Vector Engine:</strong> ${escapeHtml(state.health?.vector_engine || '—')}</div>
+          <div><strong>Database:</strong> ${escapeHtml(state.health?.database || 'sqlite_wal')}</div>
+          <div><strong>LLM Provider:</strong> ${escapeHtml(llm.provider || 'local_hybrid')} (${escapeHtml(llm.model || 'extractive')})</div>
+          <div><strong>Supported Formats:</strong> ${escapeHtml((state.health?.supported_formats || []).join(', '))}</div>`;
+      } catch (e) { toast(e.message, 'error'); }
     }
 
-    window.onload = init;
+    async function createWorkspace() {
+      const inp = document.getElementById('newWsName');
+      const name = inp.value.trim();
+      if (!name) return;
+      try {
+        const ws = await api('/api/workspaces', { method: 'POST', json: { name } });
+        inp.value = '';
+        state.workspaces.push(ws);
+        state.workspaceId = ws.id;
+        localStorage.setItem('documind_ws', ws.id);
+        renderSessionHeader();
+        await refreshAll();
+        loadWorkspaceData();
+        toast(`Workspace "${name}" created.`, 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function addMember() {
+      const email = document.getElementById('memberEmail').value.trim();
+      const role = document.getElementById('memberRole').value;
+      if (!email) return;
+      try {
+        const res = await api(`/api/workspaces/${state.workspaceId}/members`, { method: 'POST', json: { email, role } });
+        document.getElementById('memberEmail').value = '';
+        toast(res.message, 'success');
+        loadWorkspaceData();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function removeMember(userId) {
+      try {
+        await api(`/api/workspaces/${state.workspaceId}/members/${userId}`, { method: 'DELETE' });
+        toast('Member removed.', 'success');
+        loadWorkspaceData();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---------- Bootstrap ----------
+    const STANDALONE_CHUNKS = [
+      {
+        doc_id: 'sample_sla', source: 'sla_agreement.txt', page: 1, section: 'SECTION 1: SCOPE OF SERVICES',
+        text: 'Provider agrees to deliver 99.9% uptime for cloud hosting and managed database services. Planned maintenance windows shall occur on Sundays between 02:00 UTC and 04:00 UTC with 72 hours prior notice.'
+      },
+      {
+        doc_id: 'sample_sla', source: 'sla_agreement.txt', page: 1, section: 'SECTION 2: REFUND POLICY & SLA CREDITS',
+        text: 'If monthly availability drops below 99.9%, Client is eligible for Service Credits: 99.0% to 99.8%: 10% credit of monthly billing. 95.0% to 98.9%: 25% credit of monthly billing. Below 95.0%: 50% credit of monthly billing.'
+      },
+      {
+        doc_id: 'sample_sla', source: 'sla_agreement.txt', page: 2, section: 'SECTION 3: CONFIDENTIALITY & DATA PROTECTION',
+        text: 'All customer proprietary information, transaction databases, and source code shall remain strictly confidential. Provider agrees to comply with GDPR, SOC-2, and standard ISO 27001 data isolation policies.'
+      },
+      {
+        doc_id: 'sample_sla', source: 'sla_agreement.txt', page: 2, section: 'SECTION 4: TERMINATION & PENALTY CLAUSES',
+        text: 'Clause 4.1: Either party may terminate with 30 days written notice. Clause 4.2: In the event of late service delivery or milestone failure exceeding 14 business days, Provider shall incur a penalty fee of 1.5% of total contract value per week of delay, capped at 15% maximum aggregate liability.'
+      }
+    ];
+
+    function activateStandaloneDemo() {
+      state.user = { name: 'Demo Preview', email: 'static-preview@github-pages' };
+      state.workspaces = [{ id: 'local', name: 'Static Preview Workspace', role: 'viewer' }];
+      state.workspaceId = 'local';
+      state.collections = [{ id: 'col_local', name: 'Sample Docs', doc_count: 1 }];
+      state.documents = [{
+        id: 'sample_sla', filename: 'sla_agreement.txt', file_ext: '.txt',
+        page_count: 2, word_count: 185, chunk_count: STANDALONE_CHUNKS.length,
+        file_size: 1320, visibility: 'workspace', status: 'indexed',
+        collection_name: 'Sample Docs', content_hash: 'sample_sla_local'
+      }];
+      hideAuthModal();
+      renderSessionHeader();
+      document.getElementById('navDocCount').textContent = state.documents.length;
+      renderDocFilterRow();
+      renderDocumentsTable();
+      renderChatMessages();
+      toast('Static preview active. Run "python app.py" locally for full SQLite, auth, PDF/DOCX & LLM backend.', 'info');
+    }
+
+    async function init() {
+      setAuthTab('login');
+      await loadHealth();
+      if (state.offlineMode) {
+        activateStandaloneDemo();
+        return;
+      }
+      if (state.token) {
+        try {
+          const me = await api('/api/auth/me');
+          applySession({ token: state.token, user: me.user, workspaces: me.workspaces });
+          return;
+        } catch {
+          localStorage.removeItem('documind_token');
+          state.token = '';
+        }
+      }
+      showAuthModal();
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
   </script>
 </body>
 </html>
