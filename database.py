@@ -292,6 +292,11 @@ class Database:
             row = conn.execute("SELECT id, email, name, created_at FROM users WHERE id = ?", (user_id,)).fetchone()
             return dict(row) if row else None
 
+    def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
+        with self.connect() as conn:
+            row = conn.execute("SELECT id, email, name, created_at FROM users WHERE email = ?", (email.strip().lower(),)).fetchone()
+            return dict(row) if row else None
+
     # ---------- Workspace & RBAC Operations ----------
     def get_user_workspaces(self, user_id: str) -> List[Dict[str, Any]]:
         with self.connect() as conn:

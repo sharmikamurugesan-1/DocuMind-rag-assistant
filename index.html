@@ -734,6 +734,7 @@
               <button class="task-chip" data-task="summarize" onclick="setTaskMode('summarize')">Summarize</button>
               <button class="task-chip" data-task="compare" onclick="setTaskMode('compare')">Compare Docs</button>
               <button class="task-chip" data-task="extract" onclick="setTaskMode('extract')">Extract Fields</button>
+              <button class="task-chip" data-task="contract_audit" onclick="setTaskMode('contract_audit')">Contract Audit</button>
             </div>
 
             <div class="doc-filter-row" id="docFilterRow">
@@ -797,7 +798,10 @@
         <div class="panel">
           <div class="panel-header">
             <div class="panel-title">📚 Indexed Documents</div>
-            <button class="btn btn-sm" onclick="loadDocuments()">↻ Refresh</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="text" id="docSearchInput" placeholder="Search documents…" oninput="renderDocumentsTable()" style="padding:6px 10px;width:180px;">
+              <button class="btn btn-sm" onclick="loadDocuments()">↻ Refresh</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>
@@ -851,6 +855,13 @@
               </table>
             </div>
           </div>
+        </div>
+        <div class="panel" style="margin-top:16px;">
+          <div class="panel-header">
+            <div class="panel-title">🧠 Contract Intelligence &amp; Cross-Document Risks</div>
+            <button class="btn btn-sm" onclick="exportInsightsReport()">📥 Export Report</button>
+          </div>
+          <div id="insightsPanelBody" style="font-size:12.5px;color:var(--text-muted);">Open Analytics to load live workspace contract insights.</div>
         </div>
       </section>
 
@@ -1226,11 +1237,13 @@
 
     function renderDocumentsTable() {
       const tbody = document.getElementById('documentsTableBody');
-      if (!state.documents.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No documents in this view. Drop PDF, DOCX, TXT, MD, or CSV files above to start indexing.</td></tr>`;
+      const term = (document.getElementById('docSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = term ? state.documents.filter(d => (d.filename || '').toLowerCase().includes(term) || (d.collection_name || '').toLowerCase().includes(term)) : state.documents;
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${state.documents.length ? 'No documents match your search.' : 'No documents in this view. Drop PDF, DOCX, TXT, MD, or CSV files above to start indexing.'}</td></tr>`;
         return;
       }
-      tbody.innerHTML = state.documents.map(d => `
+      tbody.innerHTML = filtered.map(d => `
         <tr>
           <td>
             <div style="font-weight:700;">${escapeHtml(d.filename)}</div>
@@ -1245,6 +1258,7 @@
           <td>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               <button class="btn btn-sm" onclick="previewDocument('${escapeHtml(d.id)}')">Preview</button>
+              <button class="btn btn-sm" onclick="downloadDocument('${escapeHtml(d.id)}', '${escapeHtml(d.filename)}')">Download</button>
               <button class="btn btn-sm" onclick="reindexDocument('${escapeHtml(d.id)}')">Re-index</button>
               <button class="btn btn-sm btn-danger" onclick="deleteDocument('${escapeHtml(d.id)}', '${escapeHtml(d.filename)}')">Delete</button>
             </div>
@@ -1301,6 +1315,32 @@
       } catch (e) { toast(e.message, 'error'); }
     }
     function closePreview() { document.getElementById('previewModal').classList.remove('show'); }
+
+    async function downloadDocument(docId, filename) {
+      if (state.offlineMode) {
+        toast('File download requires the live Flask backend.', 'info');
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(docId)}/download`, {
+          headers: { 'Authorization': `Bearer ${state.token}`, 'X-Workspace-Id': state.workspaceId },
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || `Download failed (${res.status})`);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename || 'document';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast(`Downloaded ${filename}.`, 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    }
 
     async function reindexDocument(docId) {
       try {
@@ -1378,8 +1418,9 @@
         summarize: 'What focus should the summary emphasize? (e.g. key terms and SLAs)',
         compare: 'What clauses or metrics would you like to compare across documents?',
         extract: 'Which structured entities should be extracted? (e.g. dates, amounts, penalties)',
+        contract_audit: 'Audit clauses, risks, missing provisions, and conflicts across contracts…',
       };
-      document.getElementById('queryInput').placeholder = placeholders[mode];
+      document.getElementById('queryInput').placeholder = placeholders[mode] || placeholders.qa;
     }
 
     function renderChatMessages() {
@@ -1408,10 +1449,16 @@
       }
       const tel = m.telemetry || {};
       const refused = tel.mode === 'grounded_refusal';
+      const srcLabel = tel.answer_source === 'gemini' ? '✨ GEMINI LIVE'
+        : tel.answer_source === 'openai' ? '✨ OPENAI LIVE'
+        : tel.answer_source === 'anthropic' ? '✨ CLAUDE LIVE'
+        : refused ? '⛔ Insufficient Evidence'
+        : '⚙️ LOCAL HYBRID';
       const cites = m.citations || [];
       const citeHtml = cites.length ? `<div class="citation-row"><span style="font-size:11px;font-weight:700;color:var(--purple);align-self:center;">Sources:</span>${cites.map((c, ci) => `<button class="cite-pill" onclick="focusCitation(${idx}, ${ci})">📍 ${escapeHtml(c.source)} (p.${c.page})</button>`).join('')}</div>` : '';
-      const telHtml = tel.latency_ms !== undefined ? `<div class="telemetry-line"><span>⏱ ${tel.latency_ms}ms</span><span>🎯 Score: ${((tel.rerank_score ?? tel.top_score ?? 0) * 100).toFixed(0)}%</span><span>📚 Chunks: ${tel.chunks_retrieved ?? 0}</span><span>⚙️ ${escapeHtml(tel.mode || 'local')}</span></div>` : '';
-      return `<div class="msg msg-assistant"><div class="msg-meta"><span>DocuMind Synthesis</span><span style="color:${refused ? 'var(--red)' : 'var(--emerald)'};">${refused ? '⛔ Insufficient Evidence' : '✓ Grounded Answer'}</span></div><div class="msg-content">${escapeHtml(m.content)}</div>${citeHtml}${telHtml}</div>`;
+      const fb = tel.llm_fallback_reason && tel.answer_source === 'local_fallback' ? ` title="Fallback reason: ${escapeHtml(tel.llm_fallback_reason)}"` : '';
+      const telHtml = tel.latency_ms !== undefined ? `<div class="telemetry-line"><span>⏱ ${tel.latency_ms}ms</span><span>🎯 Score: ${((tel.rerank_score ?? tel.top_score ?? 0) * 100).toFixed(0)}%</span><span>📚 Chunks: ${tel.chunks_retrieved ?? 0}</span><span${fb}>${escapeHtml(tel.mode || 'local')}</span></div>` : '';
+      return `<div class="msg msg-assistant"><div class="msg-meta"><span>DocuMind Synthesis</span><span style="color:${refused ? 'var(--red)' : (tel.answer_source === 'gemini' || tel.answer_source === 'openai' || tel.answer_source === 'anthropic' ? 'var(--blue)' : 'var(--emerald)')};">${srcLabel}</span></div><div class="msg-content">${escapeHtml(m.content).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</div>${citeHtml}${telHtml}</div>`;
     }
 
     function focusCitation(msgIdx, citeIdx) {
@@ -1563,7 +1610,7 @@
           ? data.recent_queries.map(q => `
             <tr>
               <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(q.question)}</td>
-              <td style="font-family:var(--font-mono);">${(q.top_score * 100).toFixed(0)}%</td>
+              <td style="font-family:var(--font-mono);">${q.top_score > 1 ? `BM25 ${Number(q.top_score).toFixed(2)}` : `${(q.top_score * 100).toFixed(0)}%`}</td>
               <td style="font-family:var(--font-mono);">${q.latency_ms}ms</td>
               <td><span class="badge ${q.refused ? 'badge-err' : 'badge-ok'}">${q.refused ? 'Refused' : 'Grounded'}</span></td>
             </tr>`).join('')
@@ -1577,7 +1624,42 @@
               <td style="font-family:var(--font-mono);font-size:11px;">${escapeHtml(a.created_at.replace('T', ' ').slice(0, 19))}</td>
             </tr>`).join('')
           : `<tr><td colspan="3" class="empty-state">No activity yet.</td></tr>`;
+
+        loadInsights();
       } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function loadInsights() {
+      const box = document.getElementById('insightsPanelBody');
+      if (!box) return;
+      if (state.offlineMode) {
+        box.textContent = 'Contract Intelligence insights require the live Flask backend.';
+        return;
+      }
+      try {
+        const ins = await api('/api/insights');
+        state.lastInsights = ins;
+        const clauses = Object.entries(ins.clauses || {});
+        const conflicts = ins.conflicts || [];
+        const ext = ins.extracted || {};
+        box.innerHTML = `
+          <div style="margin-bottom:10px;color:var(--text-muted);">Scanned <strong>${ins.documents_scanned || 0}</strong> doc(s) / <strong>${ins.chunks_scanned || 0}</strong> chunk(s) (${ins.fully_scanned ? 'full workspace scan' : 'partial scan'}).</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            ${clauses.map(([k, v]) => `<span class="badge ${v.status === 'found' ? 'badge-ok' : (v.status === 'not_found_after_full_scan' ? 'badge-warn' : 'badge-info')}">${escapeHtml(k.replace(/_/g, ' '))}: ${escapeHtml(v.status === 'found' ? 'FOUND' : (v.status === 'not_found_after_full_scan' ? 'NOT FOUND' : 'PARTIAL'))}</span>`).join('')}
+          </div>
+          ${conflicts.length ? `<div style="margin-bottom:10px;color:#fca5a5;"><strong>⚠️ Cross-Document Conflicts:</strong> ${conflicts.map(c => `${escapeHtml(c.metric.replace(/_/g, ' '))} (${escapeHtml(c.values.join(' vs '))})`).join(' • ')}</div>` : `<div style="margin-bottom:10px;color:var(--emerald);">No numeric conflicts detected across indexed documents.</div>`}
+          <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-dim);">Dates: ${escapeHtml((ext.dates || []).join(', ') || 'None')} • Amounts: ${escapeHtml((ext.monetary_amounts || []).join(', ') || 'None')} • Percentages: ${escapeHtml((ext.percentages || []).join(', ') || 'None')}</div>`;
+      } catch (e) { box.textContent = `Could not load insights: ${e.message}`; }
+    }
+
+    function exportInsightsReport() {
+      const ins = state.lastInsights;
+      if (!ins?.summary) { toast('Open Analytics first to generate insights.'); return; }
+      const blob = new Blob([`# DocuMind Contract Intelligence Report\nGenerated: ${new Date().toISOString()}\n\n${ins.summary}\n`], { type: 'text/markdown' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'documind_contract_insights.md';
+      a.click();
     }
 
     // ---------- Workspace, RBAC & Audit Logs ----------

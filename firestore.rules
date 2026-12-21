@@ -1,0 +1,572 @@
+rules_version = '2';
+
+// ===============================================================
+// DocuMind — Cloud Firestore Security Rules (Prototype)
+// ===============================================================
+//
+// Architecture Note:
+// - The Flask backend accesses Firestore via the Firebase Admin SDK using
+//   service-account credentials and bypasses these client-side rules.
+// - These rules strictly lock down ALL direct client-side SDK access by default
+//   and enforce authentication, workspace-scoped RBAC, document visibility,
+//   immutability of audit/query logs, and strict schema validation if direct
+//   client-side Firebase Auth reads/writes are ever enabled.
+//
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: userId (e.g., usr_<hex>)
+// Fields:
+//   - id: string (required, immutable, 1..128) - user identifier
+//   - email: string (required, immutable, valid email, <=254) - PII, owner-read only
+//   - name: string (required, 1..120) - display name
+//   - password_hash: string (required, backend-only, <=512) - never exposed to clients
+//   - created_at: timestamp | ISO-8601 string (required, immutable)
+// Access: Client read allowed ONLY for the owning user; all client writes denied
+//         (managed exclusively by Flask Admin SDK).
+//
+// Collection: workspaces
+// Document ID: workspaceId (e.g., ws_<hex>)
+// Fields:
+//   - id: string (required, immutable, 1..128)
+//   - name: string (required, 1..120)
+//   - owner_id: string (required, immutable, 1..128)
+//   - created_at: timestamp | ISO-8601 string (required, immutable)
+// Access: Read by workspace members; update/delete by workspace owner; create
+//         handled by backend Admin SDK to guarantee atomic owner membership.
+//
+// Collection: workspace_members
+// Document ID: <workspace_id>__<user_id> (composite deterministic ID)
+// Fields:
+//   - workspace_id: string (required, immutable, 1..128)
+//   - user_id: string (required, immutable, 1..128)
+//   - role: string (required, enum: ['owner', 'admin', 'member', 'viewer'])
+//   - added_at: timestamp | ISO-8601 string (required, immutable)
+// Access: Read by the member themselves or fellow workspace members (no PII);
+//         create/update/delete restricted to workspace owner/admin without
+//         self-escalation or removing/modifying own role.
+//
+// Collection: collections
+// Document ID: collectionId (e.g., col_<hex>)
+// Fields:
+//   - id: string (required, immutable, 1..128)
+//   - workspace_id: string (required, immutable, 1..128)
+//   - name: string (required, 1..120)
+//   - description: string (optional, <=1000)
+//   - created_by: string | null (optional, immutable, <=128)
+//   - created_at: timestamp | ISO-8601 string (required, immutable)
+// Access: Read by workspace members; write by workspace owner/admin.
+//
+// Collection: documents
+// Document ID: docId (e.g., doc_<hex>)
+// Fields:
+//   - id: string (required, immutable, 1..128)
+//   - workspace_id: string (required, immutable, 1..128)
+//   - collection_id: string | null (optional, <=128)
+//   - uploaded_by: string | null (optional, immutable, <=128)
+//   - filename: string (required, 1..255)
+//   - stored_filename: string (required, immutable, 1..300)
+//   - file_ext: string (required, 1..20)
+//   - mime_type: string (optional, <=120)
+//   - file_size: int (required, >=0, <=524288000)
+//   - content_hash: string (required, immutable, 1..128)
+//   - page_count: int (required, >=0, <=50000)
+//   - word_count: int (required, >=0, <=20000000)
+//   - char_count: int (required, >=0, <=100000000)
+//   - chunk_count: int (required, >=0, <=200000)
+//   - status: string (required, enum: ['processing', 'indexed', 'failed'])
+//   - error_message: string | null (optional, <=2000)
+//   - visibility: string (required, enum: ['workspace', 'private', 'admins'])
+//   - metadata: map (optional, <=30 keys)
+//   - created_at: timestamp | ISO-8601 string (required, immutable)
+//   - indexed_at: timestamp | ISO-8601 string | null (optional)
+// Access: Read gated by workspace membership AND visibility:
+//           - 'workspace': any member (owner | admin | member | viewer)
+//           - 'private': uploaded_by user only (must still be workspace member)
+//           - 'admins': workspace owner | admin only
+//         Write by workspace owner/admin.
+//
+// Collection: chunks
+// Document ID: chunkId (e.g., chk_<hex>)
+// Fields:
+//   - id: string (required, immutable, 1..128)
+//   - doc_id: string (required, immutable, 1..128)
+//   - workspace_id: string (required, immutable, 1..128)
+//   - chunk_index: int (required, >=0, <=200000)
+//   - source: string (required, 1..255)
+//   - page: int (required, >=0, <=50000)
+//   - section: string (optional, <=500)
+//   - text: string (required, <=50000)
+//   - word_count: int (required, >=0, <=20000)
+//   - char_start: int (required, >=0, <=100000000)
+//   - char_end: int (required, >=0, <=100000000)
+// Access: Read gated by workspace membership AND parent document visibility.
+//         All client writes denied (backend Admin SDK indexing pipeline only).
+//         Note: Client list queries across many distinct documents may hit
+//         Firestore's per-request get() limit; prefer backend retrieval API.
+//
+// Collection: conversations
+// Document ID: conversationId (e.g., cnv_<hex>)
+// Fields:
+//   - id: string (required, immutable, 1..128)
+//   - workspace_id: string (required, immutable, 1..128)
+//   - user_id: string (required, immutable, 1..128)
+//   - title: string (required, 1..200)
+//   - document_ids: list<string> (optional, <=100 items)
+//   - created_at: timestamp | ISO-8601 string (required, immutable)
+//   - updated_at: timestamp | ISO-8601 string (required)
+// Access: Read/write/delete strictly by owning user within their workspace.
+//
+// Collection: messages
+// Document ID: messageId (e.g., msg_<hex>)
+// Fields:
+//   - id: string (required, immutable, 1..128)
+//   - conversation_id: string (required, immutable, 1..128)
+//   - role: string (required, enum: ['user', 'assistant'])
+//   - content: string (required, 1..100000)
+//   - citations: list (optional, <=50 items)
+//   - telemetry: map (optional, <=30 keys)
+//   - created_at: timestamp | ISO-8601 string (required, immutable)
+// Access: Read/create strictly by parent conversation owner within workspace.
+//         Update/delete denied (append-only message history).
+//
+// Collection: query_logs
+// Document ID: logId (e.g., qlg_<hex>)
+// Fields:
+//   - id, workspace_id, user_id, conversation_id, question, mode, task_type,
+//     chunks_retrieved, top_score, latency_ms, tokens_estimated, refused, created_at
+// Access: Immutable telemetry. Read by workspace owner/admin, or owning member
+//         for their own queries. All client writes denied (backend Admin SDK only).
+//
+// Collection: audit_logs
+// Document ID: auditId (e.g., aud_<hex>)
+// Fields:
+//   - id, workspace_id, user_id, user_email, action, resource_type, resource_id,
+//     details, created_at
+// Access: Strictly immutable audit trail. Read ONLY by workspace owner/admin.
+//         All client writes denied (backend Admin SDK only).
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('user_id' in request.resource.data) ||
+        request.resource.data.user_id == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('user_id' in request.resource.data) ||
+        request.resource.data.user_id == resource.data.user_id;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringValue(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return validStringValue(request.resource.data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        validStringValue(request.resource.data[field], minLen, maxLen);
+    }
+
+    function isValidNullableString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        validStringValue(request.resource.data[field], minLen, maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Format-only check for ISO-8601 strings written by backend now_iso().
+    // Prefer native Firestore timestamps where possible.
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() <= 40 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isValidDateValue(val) {
+      return (val is timestamp) || isValidDateString(val);
+    }
+
+    function isValidNullableDateValue(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        isValidDateValue(request.resource.data[field]);
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    function isValidMapSize(mapVal, maxKeys) {
+      return mapVal is map && mapVal.size() <= maxKeys;
+    }
+
+    function isNonNegativeInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    function isScopedPath(path) {
+      return path is string && path.matches("^users/" + request.auth.uid + "/.*");
+    }
+
+    function isRecent(timeVal) {
+      return timeVal is timestamp &&
+        timeVal > request.time - duration.value(5, 'm') &&
+        timeVal <= request.time;
+    }
+
+    // ===============================================================
+    // Workspace RBAC & Visibility Helpers
+    // (Authority derived strictly from workspace_members docs, never
+    //  from client-supplied request.resource.data)
+    // ===============================================================
+
+    function membershipPath(workspaceId) {
+      return /databases/$(database)/documents/workspace_members/$(workspaceId + '__' + request.auth.uid);
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isAuthenticated() &&
+        validStringValue(workspaceId, 1, 128) &&
+        exists(membershipPath(workspaceId));
+    }
+
+    function getWorkspaceRole(workspaceId) {
+      return get(membershipPath(workspaceId)).data.role;
+    }
+
+    function hasWorkspaceRole(workspaceId, allowedRoles) {
+      return isWorkspaceMember(workspaceId) &&
+        getWorkspaceRole(workspaceId) in allowedRoles;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner']);
+    }
+
+    function isWorkspaceAdmin(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner', 'admin']);
+    }
+
+    function isWorkspaceWriter(workspaceId) {
+      return hasWorkspaceRole(workspaceId, ['owner', 'admin', 'member']);
+    }
+
+    function canViewDocumentData(docData) {
+      return isWorkspaceMember(docData.workspace_id) && (
+        docData.visibility == 'workspace' ||
+        (docData.visibility == 'private' && docData.uploaded_by == request.auth.uid) ||
+        (docData.visibility == 'admins' && isWorkspaceAdmin(docData.workspace_id))
+      );
+    }
+
+    function isParentDocumentVisible(docId, workspaceId) {
+      return validStringValue(docId, 1, 128) &&
+        exists(/databases/$(database)/documents/documents/$(docId)) &&
+        get(/databases/$(database)/documents/documents/$(docId)).data.workspace_id == workspaceId &&
+        canViewDocumentData(get(/databases/$(database)/documents/documents/$(docId)).data);
+    }
+
+    function isConversationOwner(conversationId) {
+      return isAuthenticated() &&
+        validStringValue(conversationId, 1, 128) &&
+        exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+        get(/databases/$(database)/documents/conversations/$(conversationId)).data.user_id == request.auth.uid &&
+        isWorkspaceMember(get(/databases/$(database)/documents/conversations/$(conversationId)).data.workspace_id);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidWorkspace(data) {
+      return hasOnlyAllowedFields(['id', 'name', 'owner_id', 'created_at']) &&
+        hasRequiredFields(['id', 'name', 'owner_id', 'created_at']) &&
+        validStringValue(data.id, 1, 128) &&
+        validStringValue(data.name, 1, 120) &&
+        validStringValue(data.owner_id, 1, 128) &&
+        isValidDateValue(data.created_at);
+    }
+
+    function isValidWorkspaceMember(data) {
+      return hasOnlyAllowedFields(['workspace_id', 'user_id', 'role', 'added_at']) &&
+        hasRequiredFields(['workspace_id', 'user_id', 'role', 'added_at']) &&
+        validStringValue(data.workspace_id, 1, 128) &&
+        validStringValue(data.user_id, 1, 128) &&
+        data.role in ['owner', 'admin', 'member', 'viewer'] &&
+        isValidDateValue(data.added_at);
+    }
+
+    function isValidCollection(data) {
+      return hasOnlyAllowedFields(['id', 'workspace_id', 'name', 'description', 'created_by', 'created_at']) &&
+        hasRequiredFields(['id', 'workspace_id', 'name', 'created_at']) &&
+        validStringValue(data.id, 1, 128) &&
+        validStringValue(data.workspace_id, 1, 128) &&
+        validStringValue(data.name, 1, 120) &&
+        isValidOptionalString('description', 0, 1000) &&
+        isValidNullableString('created_by', 1, 128) &&
+        isValidDateValue(data.created_at);
+    }
+
+    function isValidDocument(data) {
+      return hasOnlyAllowedFields([
+          'id', 'workspace_id', 'collection_id', 'uploaded_by', 'filename',
+          'stored_filename', 'file_ext', 'mime_type', 'file_size', 'content_hash',
+          'page_count', 'word_count', 'char_count', 'chunk_count', 'status',
+          'error_message', 'visibility', 'metadata', 'created_at', 'indexed_at'
+        ]) &&
+        hasRequiredFields([
+          'id', 'workspace_id', 'filename', 'stored_filename', 'file_ext',
+          'file_size', 'content_hash', 'page_count', 'word_count', 'char_count',
+          'chunk_count', 'status', 'visibility', 'created_at'
+        ]) &&
+        validStringValue(data.id, 1, 128) &&
+        validStringValue(data.workspace_id, 1, 128) &&
+        isValidNullableString('collection_id', 1, 128) &&
+        isValidNullableString('uploaded_by', 1, 128) &&
+        validStringValue(data.filename, 1, 255) &&
+        validStringValue(data.stored_filename, 1, 300) &&
+        validStringValue(data.file_ext, 1, 20) &&
+        isValidOptionalString('mime_type', 0, 120) &&
+        isNonNegativeInt(data.file_size, 524288000) &&
+        validStringValue(data.content_hash, 1, 128) &&
+        isNonNegativeInt(data.page_count, 50000) &&
+        isNonNegativeInt(data.word_count, 20000000) &&
+        isNonNegativeInt(data.char_count, 100000000) &&
+        isNonNegativeInt(data.chunk_count, 200000) &&
+        data.status in ['processing', 'indexed', 'failed'] &&
+        isValidNullableString('error_message', 0, 2000) &&
+        data.visibility in ['workspace', 'private', 'admins'] &&
+        (!('metadata' in data) || isValidMapSize(data.metadata, 30)) &&
+        isValidDateValue(data.created_at) &&
+        isValidNullableDateValue('indexed_at');
+    }
+
+    function isValidConversation(data) {
+      return hasOnlyAllowedFields([
+          'id', 'workspace_id', 'user_id', 'title', 'document_ids', 'created_at', 'updated_at'
+        ]) &&
+        hasRequiredFields(['id', 'workspace_id', 'user_id', 'title', 'created_at', 'updated_at']) &&
+        validStringValue(data.id, 1, 128) &&
+        validStringValue(data.workspace_id, 1, 128) &&
+        validStringValue(data.user_id, 1, 128) &&
+        validStringValue(data.title, 1, 200) &&
+        (!('document_ids' in data) || isValidList(data.document_ids, 100)) &&
+        isValidDateValue(data.created_at) &&
+        isValidDateValue(data.updated_at);
+    }
+
+    function isValidMessage(data) {
+      return hasOnlyAllowedFields([
+          'id', 'conversation_id', 'role', 'content', 'citations', 'telemetry', 'created_at'
+        ]) &&
+        hasRequiredFields(['id', 'conversation_id', 'role', 'content', 'created_at']) &&
+        validStringValue(data.id, 1, 128) &&
+        validStringValue(data.conversation_id, 1, 128) &&
+        data.role in ['user', 'assistant'] &&
+        validStringValue(data.content, 1, 100000) &&
+        (!('citations' in data) || isValidList(data.citations, 50)) &&
+        (!('telemetry' in data) || isValidMapSize(data.telemetry, 30)) &&
+        isValidDateValue(data.created_at);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users: strict PII protection (owner-read only). All writes via backend Admin SDK.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update, delete: if false;
+    }
+
+    // Workspaces: members can read; only owner can update/delete.
+    // Creation is backend-only to guarantee atomic owner membership setup.
+    match /workspaces/{workspaceId} {
+      allow read: if isWorkspaceMember(workspaceId);
+      allow create: if false;
+      allow update: if isWorkspaceOwner(workspaceId) &&
+        isValidWorkspace(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'owner_id', 'created_at']);
+      allow delete: if isWorkspaceOwner(workspaceId);
+    }
+
+    // Workspace Members (RBAC):
+    // - No PII stored in this collection.
+    // - Owners manage all roles except self-mutation.
+    // - Admins manage only 'member' and 'viewer' roles (cannot create/modify owners or admins).
+    // - Members/viewers are strictly read-only.
+    match /workspace_members/{membershipId} {
+      allow read: if isAuthenticated() && (
+        resource.data.user_id == request.auth.uid ||
+        isWorkspaceMember(resource.data.workspace_id)
+      );
+      allow create: if isAuthenticated() &&
+        isValidWorkspaceMember(request.resource.data) &&
+        membershipId == request.resource.data.workspace_id + '__' + request.resource.data.user_id &&
+        (
+          isWorkspaceOwner(request.resource.data.workspace_id) ||
+          (isWorkspaceAdmin(request.resource.data.workspace_id) &&
+           request.resource.data.role in ['member', 'viewer'])
+        );
+      allow update: if isAuthenticated() &&
+        isValidWorkspaceMember(request.resource.data) &&
+        areImmutableFieldsUnchanged(['workspace_id', 'user_id', 'added_at']) &&
+        resource.data.user_id != request.auth.uid &&
+        (
+          isWorkspaceOwner(resource.data.workspace_id) ||
+          (isWorkspaceAdmin(resource.data.workspace_id) &&
+           resource.data.role in ['member', 'viewer'] &&
+           request.resource.data.role in ['member', 'viewer'])
+        );
+      allow delete: if isAuthenticated() &&
+        resource.data.user_id != request.auth.uid &&
+        (
+          isWorkspaceOwner(resource.data.workspace_id) ||
+          (isWorkspaceAdmin(resource.data.workspace_id) &&
+           resource.data.role in ['member', 'viewer'])
+        );
+    }
+
+    // Collections (folders within a workspace):
+    // - Members can read; owner/admin can create, update, delete.
+    match /collections/{collectionId} {
+      allow read: if isWorkspaceMember(resource.data.workspace_id);
+      allow create: if isWorkspaceAdmin(request.resource.data.workspace_id) &&
+        isValidCollection(request.resource.data) &&
+        request.resource.data.id == collectionId &&
+        request.resource.data.created_by == request.auth.uid;
+      allow update: if isWorkspaceAdmin(resource.data.workspace_id) &&
+        isValidCollection(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'workspace_id', 'created_by', 'created_at']);
+      allow delete: if isWorkspaceAdmin(resource.data.workspace_id);
+    }
+
+    // Documents:
+    // - Read strictly enforces workspace membership AND visibility ('workspace', 'private', 'admins').
+    // - Write (create/update/delete) restricted to workspace owner/admin.
+    match /documents/{docId} {
+      allow read: if canViewDocumentData(resource.data);
+      allow create: if isWorkspaceAdmin(request.resource.data.workspace_id) &&
+        isValidDocument(request.resource.data) &&
+        request.resource.data.id == docId &&
+        request.resource.data.uploaded_by == request.auth.uid;
+      allow update: if isWorkspaceAdmin(resource.data.workspace_id) &&
+        isValidDocument(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'id', 'workspace_id', 'uploaded_by', 'stored_filename', 'content_hash', 'created_at'
+        ]);
+      allow delete: if isWorkspaceAdmin(resource.data.workspace_id);
+    }
+
+    // Chunks:
+    // - Inherits parent document visibility & workspace isolation.
+    // - All client writes denied (written solely by backend indexing pipeline).
+    match /chunks/{chunkId} {
+      allow read: if isWorkspaceMember(resource.data.workspace_id) &&
+        isParentDocumentVisible(resource.data.doc_id, resource.data.workspace_id);
+      allow create, update, delete: if false;
+    }
+
+    // Conversations:
+    // - Private to the owning user inside their workspace.
+    // - Cross-workspace access and ownership hijacking are strictly denied.
+    match /conversations/{conversationId} {
+      allow read: if isWorkspaceMember(resource.data.workspace_id) &&
+        resource.data.user_id == request.auth.uid;
+      allow create: if isWorkspaceMember(request.resource.data.workspace_id) &&
+        isValidConversation(request.resource.data) &&
+        request.resource.data.id == conversationId &&
+        uidUnchanged();
+      allow update: if isWorkspaceMember(resource.data.workspace_id) &&
+        resource.data.user_id == request.auth.uid &&
+        isValidConversation(request.resource.data) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['id', 'workspace_id', 'user_id', 'created_at']);
+      allow delete: if isWorkspaceMember(resource.data.workspace_id) &&
+        resource.data.user_id == request.auth.uid;
+    }
+
+    // Messages:
+    // - Append-only history scoped to parent conversation owner and workspace.
+    match /messages/{messageId} {
+      allow read: if isConversationOwner(resource.data.conversation_id);
+      allow create: if isConversationOwner(request.resource.data.conversation_id) &&
+        isValidMessage(request.resource.data) &&
+        request.resource.data.id == messageId;
+      allow update, delete: if false;
+    }
+
+    // Query Logs:
+    // - Strictly immutable telemetry.
+    // - Workspace owner/admin can read workspace logs; members can read only their own.
+    match /query_logs/{logId} {
+      allow read: if isAuthenticated() && (
+        isWorkspaceAdmin(resource.data.workspace_id) ||
+        (isWorkspaceMember(resource.data.workspace_id) &&
+         resource.data.user_id == request.auth.uid)
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Audit Logs:
+    // - Strictly immutable security audit trail.
+    // - Read restricted to workspace owner/admin only.
+    match /audit_logs/{auditId} {
+      allow read: if isAuthenticated() &&
+        resource.data.workspace_id is string &&
+        isWorkspaceAdmin(resource.data.workspace_id);
+      allow create, update, delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny — Block all unmatched paths
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

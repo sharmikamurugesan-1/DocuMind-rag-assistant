@@ -9,15 +9,20 @@ Reuses the existing Flask + RAGEngine + DocumentLoader architecture and extends 
 """
 
 import os
+import time
 import shutil
+import threading
+from collections import defaultdict, deque
 from functools import wraps
 from typing import Optional, Dict, Any
-from flask import Flask, request, jsonify, send_from_directory, g
+from flask import Flask, request, jsonify, send_from_directory, send_file, g
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
 
 from database import Database
+from storage_backend import LocalStorageProvider
 from rag_engine import RAGEngine, SKLEARN_AVAILABLE
+from rag_intelligence import analyze_contracts
 from document_loader import DocumentLoader, SUPPORTED_EXTENSIONS
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -45,13 +50,21 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
     )
 
     active_storage = storage_dir or STORAGE_DIR
-    os.makedirs(active_storage, exist_ok=True)
+    storage = LocalStorageProvider(active_storage)
 
-    db = Database(db_path) if db_path else Database()
+    db_backend_name = (os.environ.get("DOCUMIND_DB_BACKEND") or "sqlite").strip().lower()
+    if db_backend_name == "firestore" and db_path is None:
+        from firestore_backend import init_firestore_client, FirestoreDatabase
+        db = FirestoreDatabase(init_firestore_client())
+    else:
+        db_backend_name = "sqlite"
+        db = Database(db_path) if db_path else Database()
     rag = RAGEngine(chunk_size=250, overlap=40, similarity_threshold=0.12)
     loader = DocumentLoader()
 
     app.config["DB"] = db
+    app.config["DB_BACKEND"] = db_backend_name
+    app.config["STORAGE"] = storage
     app.config["RAG"] = rag
     app.config["LOADER"] = loader
     app.config["STORAGE_DIR"] = active_storage
@@ -83,8 +96,7 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
         doc_id = db.new_id("doc")
         safe_name = secure_filename(original_filename) or f"{doc_id}{doc_info['file_ext']}"
         stored_name = f"{doc_id}_{safe_name}"
-        dest_path = os.path.join(_ws_storage(workspace_id), stored_name)
-        shutil.copy2(file_path, dest_path)
+        storage.upload(workspace_id, stored_name, file_path)
 
         chunks = rag.chunk_pages(
             doc_info["pages"],
@@ -127,11 +139,10 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
         return {"duplicate": False, "document": doc_record}
 
     def _seed_demo_workspace() -> Dict[str, Any]:
-        with db.connect() as conn:
-            existing = conn.execute("SELECT id, email, name FROM users WHERE email = ?", (DEMO_EMAIL,)).fetchone()
+        existing = db.get_user_by_email(DEMO_EMAIL)
         if existing:
             workspaces = db.get_user_workspaces(existing["id"])
-            return {"user": dict(existing), "workspace": workspaces[0] if workspaces else None}
+            return {"user": existing, "workspace": workspaces[0] if workspaces else None}
 
         user, workspace = db.create_user(DEMO_EMAIL, "Demo Analyst", DEMO_PASSWORD)
         # Seed sample SLA document if available
@@ -191,6 +202,39 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
             return ws_id, role
         return workspaces[0]["id"], workspaces[0]["role"]
 
+    # ---------- Security Headers & Lightweight Rate Limiter ----------
+    rate_lock = threading.Lock()
+    rate_buckets: Dict[str, deque] = defaultdict(deque)
+    RATE_LIMIT_MAX = int(os.environ.get("DOCUMIND_RATE_LIMIT_PER_MIN", "120"))
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
+
+    def _check_rate_limit(bucket_key: str, limit: int = RATE_LIMIT_MAX, window: int = 60):
+        now = time.time()
+        with rate_lock:
+            dq = rate_buckets[bucket_key]
+            while dq and now - dq[0] > window:
+                dq.popleft()
+            if len(dq) >= limit:
+                return False
+            dq.append(now)
+            return True
+
+    @app.before_request
+    def enforce_rate_limit():
+        if request.path.startswith("/api/") and request.path != "/api/health" and request.method != "OPTIONS":
+            client_ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "local").split(",")[0].strip()
+            limit = int(os.environ.get("DOCUMIND_AUTH_RATE_LIMIT", "30")) if request.path.startswith("/api/auth/") else RATE_LIMIT_MAX
+            if not _check_rate_limit(f"{client_ip}:{request.path.startswith('/api/auth/')}", limit=limit):
+                resp = jsonify({"error": "Rate limit exceeded. Please retry shortly."})
+                resp.headers["Retry-After"] = "60"
+                return resp, 429
+
     # ---------- Error Handlers ----------
     @app.errorhandler(413)
     def file_too_large(_e):
@@ -209,8 +253,11 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
             "status": "online",
             "service": "DocuMind Enterprise Document Intelligence Platform",
             "version": "3.0.0",
-            "database": "sqlite_wal",
-            "vector_engine": "tfidf_cosine_bm25_rrf" if SKLEARN_AVAILABLE else "bm25_only",
+            "database": "firestore" if db_backend_name == "firestore" else "sqlite_wal",
+            "db_backend": db_backend_name,
+            "storage_provider": storage.name,
+            "storage_persistent_on_ephemeral": storage.persistent_on_ephemeral_host,
+            "vector_engine": "hybrid_bm25_tfidf_lsa_rrf" if SKLEARN_AVAILABLE else "bm25_only",
             "llm_provider": llm_info,
             "supported_formats": sorted(SUPPORTED_EXTENSIONS),
             "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
@@ -476,6 +523,23 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
             "chunks": chunks,
         })
 
+    @app.route("/api/documents/<doc_id>/download", methods=["GET"])
+    @require_auth
+    def download_document(doc_id: str):
+        ws_id, role = _resolve_workspace(g.user["id"])
+        if not ws_id:
+            return jsonify({"error": "Access denied."}), 403
+        doc = db.get_document(ws_id, doc_id)
+        if not doc or not db.can_view_document(doc, g.user["id"], role):
+            return jsonify({"error": "Document not found or access denied."}), 404
+        path = storage.download_path(ws_id, doc["stored_filename"])
+        if not path:
+            return jsonify({"error": "Stored file is no longer available on this host."}), 404
+        db.log_audit(ws_id, g.user["id"], g.user["email"], "document.download", "document", doc_id, {"filename": doc["filename"]})
+        resp = send_file(path, as_attachment=True, download_name=doc["filename"])
+        resp.headers["X-Content-SHA256"] = doc.get("content_hash", "")
+        return resp
+
     @app.route("/api/documents/<doc_id>", methods=["PATCH"])
     @require_auth
     def update_document(doc_id: str):
@@ -531,9 +595,7 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
         doc = db.delete_document(ws_id, doc_id)
         if not doc:
             return jsonify({"error": "Document not found."}), 404
-        stored_path = os.path.join(_ws_storage(ws_id), doc["stored_filename"])
-        if os.path.exists(stored_path):
-            os.remove(stored_path)
+        storage.delete(ws_id, doc["stored_filename"])
         db.log_audit(ws_id, g.user["id"], g.user["email"], "document.delete", "document", doc_id, {"filename": doc["filename"]})
         return jsonify({"message": f"Deleted {doc['filename']}.", "id": doc_id})
 
@@ -598,7 +660,7 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
         top_k = max(1, min(12, int(data.get("top_k", 4))))
         doc_ids = data.get("doc_ids") or None
         task_type = data.get("task_type") or "qa"
-        if task_type not in ("qa", "summarize", "compare", "extract"):
+        if task_type not in ("qa", "summarize", "compare", "extract", "contract_audit"):
             task_type = "qa"
         conversation_id = data.get("conversation_id") or None
 
@@ -631,6 +693,32 @@ def create_app(db_path: Optional[str] = None, storage_dir: Optional[str] = None)
 
         result["conversation_id"] = conversation_id
         return jsonify(result)
+
+    # ---------- Contract Insights & Business Intelligence ----------
+    @app.route("/api/insights", methods=["GET"])
+    @require_auth
+    def insights():
+        ws_id, role = _resolve_workspace(g.user["id"])
+        if not ws_id:
+            return jsonify({"error": "Access denied."}), 403
+        docs = db.list_documents(ws_id, user_id=g.user["id"], role=role)
+        chunks = db.get_chunks(ws_id, user_id=g.user["id"], role=role)
+        if not chunks:
+            return jsonify({
+                "summary": "No documents indexed in this workspace yet.",
+                "clauses": {},
+                "conflicts": [],
+                "extracted": {"dates": [], "percentages": [], "monetary_amounts": [], "durations_and_slas": []},
+                "fully_scanned": True,
+                "chunks_scanned": 0,
+                "documents_scanned": 0,
+            })
+        summary_text, audit_data = analyze_contracts(chunks, total_workspace_chunks=len(chunks))
+        _, extracted = rag._extract_structured(chunks)
+        audit_data["summary"] = summary_text
+        audit_data["extracted"] = extracted
+        audit_data["documents_scanned"] = len(docs)
+        return jsonify(audit_data)
 
     # ---------- Dashboard Analytics & Audit Logs ----------
     @app.route("/api/analytics", methods=["GET"])
