@@ -810,7 +810,7 @@ class Database:
                     telemetry.get("mode", "hybrid_extractive"),
                     task_type,
                     int(telemetry.get("chunks_retrieved", 0)),
-                    float(telemetry.get("top_score", 0.0)),
+                    float(telemetry.get("rerank_score", telemetry.get("top_score", 0.0))),
                     float(telemetry.get("latency_ms", 0.0)),
                     int(telemetry.get("tokens_estimated", 0)),
                     1 if telemetry.get("mode") == "grounded_refusal" else 0,

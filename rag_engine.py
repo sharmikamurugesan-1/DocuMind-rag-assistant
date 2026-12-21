@@ -304,8 +304,7 @@ class RAGEngine:
             return f"I could not locate verified information regarding '{question}' in the active document repository."
 
         q_words = set(self._tokenize(question))
-        relevant_sentences: List[Tuple[float, str, int, str]] = []
-
+        all_sents: List[Tuple[str, int, str, set]] = []
         for c in retrieved_chunks:
             sents = re.split(r"(?<=[.!?])\s+|\n+", c["text"])
             for s in sents:
@@ -313,10 +312,17 @@ class RAGEngine:
                 if not s_clean or len(s_clean.split()) < 4:
                     continue
                 s_words = set(self._tokenize(s_clean))
-                overlap = len(q_words.intersection(s_words))
-                if overlap > 0:
-                    bonus = 0.35 * c.get("rerank_score", 0.0)
-                    relevant_sentences.append((overlap + bonus, c["source"], c["page"], s_clean))
+                all_sents.append((c["source"], c["page"], s_clean, s_words))
+
+        # IDF-weight query terms across retrieved sentences so rare terms (e.g. RTO, RPO) outrank generic terms
+        n_sents = max(1, len(all_sents))
+        term_df = {t: sum(1 for _, _, _, sw in all_sents if t in sw) for t in q_words}
+        relevant_sentences: List[Tuple[float, str, int, str]] = []
+        for src, pg, s_clean, s_words in all_sents:
+            matched = q_words.intersection(s_words)
+            if matched:
+                score = sum(math.log((n_sents + 1.0) / (term_df[t] + 0.5)) for t in matched)
+                relevant_sentences.append((score, src, pg, s_clean))
 
         if not relevant_sentences:
             best = retrieved_chunks[0]

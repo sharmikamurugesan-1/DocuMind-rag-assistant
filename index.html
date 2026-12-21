@@ -53,7 +53,7 @@
 
     /* Sidebar */
     .sidebar {
-      background: rgba(9, 6, 18, 0.94);
+      background: #090612;
       border-right: 1px solid var(--border);
       padding: 18px 14px;
       display: flex;
@@ -376,9 +376,9 @@
       border-radius: 12px;
       font-size: 13.5px;
       line-height: 1.62;
-      white-space: pre-wrap;
       word-break: break-word;
     }
+    .msg-content { white-space: pre-wrap; }
     .msg-user {
       align-self: flex-end;
       max-width: 82%;
@@ -756,9 +756,7 @@
             <div style="font-size:12px;color:var(--purple);font-weight:700;" id="citationHeader">
               Select any citation pill in an assistant answer to verify the source passage.
             </div>
-            <div class="inspector-body" id="citationInspectorBody">
-              No citation selected yet. Every response cites exact source filenames, page numbers, and relevance scores.
-            </div>
+            <div class="inspector-body" id="citationInspectorBody" style="white-space:normal;">No citation selected yet. Every response cites exact source filenames, page numbers, and relevance scores.</div>
           </div>
         </div>
       </section>
@@ -1405,32 +1403,9 @@
       const tel = m.telemetry || {};
       const refused = tel.mode === 'grounded_refusal';
       const cites = m.citations || [];
-      const citeHtml = cites.length ? `
-        <div class="citation-row">
-          <span style="font-size:11px;font-weight:700;color:var(--purple);align-self:center;">Sources:</span>
-          ${cites.map((c, ci) => `
-            <button class="cite-pill" onclick="focusCitation(${idx}, ${ci})">
-              📍 ${escapeHtml(c.source)} (p.${c.page})
-            </button>
-          `).join('')}
-        </div>` : '';
-      const telHtml = tel.latency_ms !== undefined ? `
-        <div class="telemetry-line">
-          <span>⏱ ${tel.latency_ms}ms</span>
-          <span>🎯 Score: ${((tel.rerank_score ?? tel.top_score ?? 0) * 100).toFixed(0)}%</span>
-          <span>📚 Chunks: ${tel.chunks_retrieved ?? 0}</span>
-          <span>⚙️ ${escapeHtml(tel.mode || 'local')}</span>
-        </div>` : '';
-      return `
-        <div class="msg msg-assistant">
-          <div class="msg-meta">
-            <span>DocuMind Synthesis</span>
-            <span style="color:${refused ? 'var(--red)' : 'var(--emerald)'};">${refused ? '⛔ Insufficient Evidence' : '✓ Grounded Answer'}</span>
-          </div>
-          <div>${escapeHtml(m.content)}</div>
-          ${citeHtml}
-          ${telHtml}
-        </div>`;
+      const citeHtml = cites.length ? `<div class="citation-row"><span style="font-size:11px;font-weight:700;color:var(--purple);align-self:center;">Sources:</span>${cites.map((c, ci) => `<button class="cite-pill" onclick="focusCitation(${idx}, ${ci})">📍 ${escapeHtml(c.source)} (p.${c.page})</button>`).join('')}</div>` : '';
+      const telHtml = tel.latency_ms !== undefined ? `<div class="telemetry-line"><span>⏱ ${tel.latency_ms}ms</span><span>🎯 Score: ${((tel.rerank_score ?? tel.top_score ?? 0) * 100).toFixed(0)}%</span><span>📚 Chunks: ${tel.chunks_retrieved ?? 0}</span><span>⚙️ ${escapeHtml(tel.mode || 'local')}</span></div>` : '';
+      return `<div class="msg msg-assistant"><div class="msg-meta"><span>DocuMind Synthesis</span><span style="color:${refused ? 'var(--red)' : 'var(--emerald)'};">${refused ? '⛔ Insufficient Evidence' : '✓ Grounded Answer'}</span></div><div class="msg-content">${escapeHtml(m.content)}</div>${citeHtml}${telHtml}</div>`;
     }
 
     function focusCitation(msgIdx, citeIdx) {
@@ -1441,7 +1416,7 @@
       document.getElementById('citationScoreBadge').textContent = `Rerank ${(c.score * 100).toFixed(0)}%`;
       document.getElementById('citationInspectorBody').innerHTML =
         `<div style="color:var(--text-dim);margin-bottom:8px;">BM25: ${c.bm25_score ?? 0} • Vector Cosine: ${c.vector_score ?? 0}</div>` +
-        `<div class="highlight-mark">${escapeHtml(c.full_text || c.excerpt)}</div>`;
+        `<div class="highlight-mark" style="white-space:pre-wrap;">${escapeHtml(c.full_text || c.excerpt)}</div>`;
     }
 
     function quickAsk(text) {
